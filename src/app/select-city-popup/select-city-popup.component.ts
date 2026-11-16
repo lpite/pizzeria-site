@@ -8,6 +8,7 @@ import zod from 'zod';
 import { City, cityValidator } from '../types/City';
 
 @Component({
+  standalone: false,
   selector: 'app-select-city-popup',
   templateUrl: './select-city-popup.component.html',
   styleUrls: ['./select-city-popup.component.scss'],

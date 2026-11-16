@@ -12,8 +12,10 @@ import { Pizzeria } from '../types/Pizzeria';
 import { City, cityValidator } from '../types/City';
 import { PopUpService } from '../select-city-popup/select-city-popup.service';
 import { SelectOrderTypePopupService } from '../select-delivery-type-popup/select-delivery-type-popup.component.service';
+import { AuthService } from '../auth/auth.service';
 
 @Component({
+  standalone: false,
   selector: 'app-checkout-page',
   templateUrl: './checkout-page.component.html',
   styleUrls: ['./checkout-page.component.scss'],
@@ -46,7 +48,8 @@ export class CheckoutPageComponent implements OnInit {
     private store: Store<AppStateInterface>,
     private router: Router,
     private selectCityPopupService: PopUpService,
-    public selectOrderTypePopupService: SelectOrderTypePopupService
+    public selectOrderTypePopupService: SelectOrderTypePopupService,
+    private authService: AuthService
   ) {}
 
   showPopupSelectOrderType() {
@@ -85,7 +88,7 @@ export class CheckoutPageComponent implements OnInit {
     }
   }
 
-  createOrder(): void {
+  async createOrder(): Promise<void> {
     if (this.checkOutForm.value.paymentMethod === 'credit') {
       const isCardNumberValid =
         this.checkOutForm.value.cardNumber?.length === 23;
@@ -106,8 +109,11 @@ export class CheckoutPageComponent implements OnInit {
       this.pizzas$.subscribe((pizzas) => {
         orderObject.pizzas = pizzas;
       });
+      await this.authService.ensureAnonymousSession();
       this.http
-        .post<{ success: boolean }>('/api/order/', orderObject)
+        .post<{ success: boolean }>('/api/order/', orderObject, {
+          withCredentials: true,
+        })
         .subscribe(({ success }) => {
           if (success) {
             alert('Замовлення створено успішно!');

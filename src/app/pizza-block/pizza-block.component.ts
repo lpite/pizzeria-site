@@ -11,6 +11,7 @@ import {
 import { Observable } from 'rxjs';
 
 @Component({
+  standalone: false,
   selector: 'app-pizza-block',
   templateUrl: './pizza-block.component.html',
   styleUrls: ['./pizza-block.component.scss'],

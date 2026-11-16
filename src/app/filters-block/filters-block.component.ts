@@ -10,6 +10,7 @@ import {
 import { AppStateInterface } from '../types/appState.interface';
 
 @Component({
+  standalone: false,
   selector: 'app-filters-block',
   templateUrl: './filters-block.component.html',
   styleUrls: ['./filters-block.component.scss'],

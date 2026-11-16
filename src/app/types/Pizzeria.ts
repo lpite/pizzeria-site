@@ -1,5 +1,5 @@
 export interface Pizzeria {
-  id: string;
-  city_id: string;
+  id: number;
+  city_id: number;
   address: string;
 }

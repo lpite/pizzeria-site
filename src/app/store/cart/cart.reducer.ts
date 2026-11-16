@@ -1,6 +1,6 @@
 import { Action, createReducer, on } from '@ngrx/store';
 import * as CartActions from './cart.actions';
-import { Pizza } from 'src/app/types/Pizza';
+import { Pizza } from '../../types/Pizza';
 
 export interface CartPizza extends Pizza {
   quantity: number;

@@ -7,6 +7,7 @@ import { PopUpService } from '../select-city-popup/select-city-popup.service';
 import { City } from '../types/City';
 
 @Component({
+  standalone: false,
   selector: 'app-select-delivery-type-popup',
   templateUrl: './select-delivery-type-popup.component.html',
   styleUrls: ['./select-delivery-type-popup.component.scss'],

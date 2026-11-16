@@ -11,6 +11,7 @@ import { Observable } from 'rxjs';
 import { clearCart } from '../store/cart/cart.actions';
 
 @Component({
+  standalone: false,
   selector: 'app-cart-page',
   templateUrl: './cart-page.component.html',
   styleUrls: ['./cart-page.component.scss'],

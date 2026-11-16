@@ -6,6 +6,8 @@ export interface OrderTable {
   customer_phonenumber: string;
   payment_method: string;
   sum: number;
+  userId?: string | null;
+  created_at?: Generated<Date>;
 }
 
 export interface OrderPizzaTable {

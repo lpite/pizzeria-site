@@ -9,6 +9,7 @@ import {
 } from '../store/cart/cart.actions';
 
 @Component({
+  standalone: false,
   selector: 'app-pizza-cart-block',
   templateUrl: './pizza-cart-block.component.html',
   styleUrls: ['./pizza-cart-block.component.scss'],
@@ -21,7 +22,7 @@ export class PizzaCartBlockComponent implements OnInit {
 
   ngOnInit(): void {}
 
-  removePizza(pizzaId: string): void {
+  removePizza(pizzaId: number): void {
     this.store.dispatch(removePizza({ pizzaId }));
   }
 

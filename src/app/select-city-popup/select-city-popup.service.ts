@@ -8,7 +8,7 @@ import { City } from '../types/City';
 export class PopUpService {
   private display = new BehaviorSubject<boolean>(false);
   private selectedCity = new BehaviorSubject<City>({
-    id: '',
+    id: 0,
     name: '',
     pizzerias_quantity: '',
   });

@@ -11,6 +11,7 @@ import { Observable } from 'rxjs';
 import { City } from '../types/City';
 
 @Component({
+  standalone: false,
   selector: 'app-header',
   templateUrl: './header.component.html',
   styleUrls: ['./header.component.scss'],
@@ -20,7 +21,7 @@ export class HeaderComponent implements OnInit {
   totalCount$: Observable<number> = new Observable<0>();
 
   selectedCity$: Observable<City> = new Observable<{
-    id: '';
+    id: 0;
     name: '';
     pizzerias_quantity: '';
   }>();

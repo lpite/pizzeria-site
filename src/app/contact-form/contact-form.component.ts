@@ -9,6 +9,7 @@ import {
 } from '@angular/forms';
 
 @Component({
+  standalone: false,
   selector: 'app-contact-form',
   templateUrl: './contact-form.component.html',
   styleUrls: ['./contact-form.component.scss'],

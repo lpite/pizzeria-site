@@ -8,6 +8,7 @@ import { CheckoutPageComponent } from './checkout-page/checkout-page.component';
 import { AboutPageComponent } from './about-page/about-page.component';
 import { ContactPageComponent } from './contact-page/contact-page.component';
 import { OurTeamPageComponent } from './our-team-page/our-team-page.component';
+import { ProfilePageComponent } from './profile-page/profile-page.component';
 
 const routes: Routes = [
   { path: '', component: MainPageComponent },
@@ -30,6 +31,10 @@ const routes: Routes = [
   {
     path: 'our-team',
     component: OurTeamPageComponent,
+  },
+  {
+    path: 'profile',
+    component: ProfilePageComponent,
   },
   { path: '**', redirectTo: '' },
 ];

@@ -1,8 +1,10 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { fromNodeHeaders } from 'better-auth/node';
 
 import zod from 'zod';
 
 import { db } from '../lib/db';
+import { auth } from '../lib/auth';
 
 const bodyValidator = zod.object({
   customer: zod.object({
@@ -12,19 +14,16 @@ const bodyValidator = zod.object({
   paymentMethod: zod.string(),
   pizzas: zod.array(
     zod.object({
-      id: zod
-        .string()
-        .nonempty()
-        .transform((value) => parseFloat(value)),
+      id: zod.number(),
       quantity: zod.number(),
-    })
+    }),
   ),
   promocode: zod.string(),
 });
 
 export default async function handler(
   request: VercelRequest,
-  response: VercelResponse
+  response: VercelResponse,
 ): Promise<void> {
   if (request.method !== 'POST') {
     response.status(405).json({ error: 'Method not allowed' });
@@ -32,8 +31,13 @@ export default async function handler(
   }
 
   try {
-    const { customer, paymentMethod, pizzas, promocode } =
-      bodyValidator.parse(request.body);
+    const { customer, paymentMethod, pizzas, promocode } = bodyValidator.parse(
+      request.body,
+    );
+
+    const session = await auth.api.getSession({
+      headers: fromNodeHeaders(request.headers),
+    });
 
     const pizzaRows = await Promise.all(
       pizzas.map((orderPizza) =>
@@ -41,17 +45,19 @@ export default async function handler(
           .selectFrom('pizza')
           .selectAll()
           .where('id', '=', orderPizza.id)
-          .executeTakeFirstOrThrow()
-      )
+          .executeTakeFirstOrThrow(),
+      ),
     );
 
     let orderSum = 0;
-    const orderPizzas: { pizza: (typeof pizzaRows)[number]; quantity: number }[] =
-      pizzas.map((orderPizza, index) => {
-        const pizza = pizzaRows[index];
-        orderSum += orderPizza.quantity * pizza.price;
-        return { pizza, quantity: orderPizza.quantity };
-      });
+    const orderPizzas: {
+      pizza: (typeof pizzaRows)[number];
+      quantity: number;
+    }[] = pizzas.map((orderPizza, index) => {
+      const pizza = pizzaRows[index];
+      orderSum += orderPizza.quantity * Number(pizza.price);
+      return { pizza, quantity: orderPizza.quantity };
+    });
 
     const promo = await db
       .selectFrom('promo_code')
@@ -70,6 +76,7 @@ export default async function handler(
         customer_phonenumber: customer.phoneNumber,
         sum: orderSum,
         payment_method: paymentMethod,
+        userId: session?.user?.id ?? null,
       })
       .executeTakeFirstOrThrow();
 
@@ -81,11 +88,11 @@ export default async function handler(
             order_id: order.id,
             pizza_id: pizza.id,
             name: pizza.name,
-            price: pizza.price,
+            price: Number(pizza.price),
             quantity,
           })
-          .executeTakeFirstOrThrow()
-      )
+          .executeTakeFirstOrThrow(),
+      ),
     );
 
     if (promo?.id && (promo?.uses_left || 0) > 0) {

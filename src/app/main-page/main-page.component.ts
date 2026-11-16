@@ -14,6 +14,7 @@ import { Pizza } from '../types/Pizza';
 import { AppStateInterface } from '../types/appState.interface';
 
 @Component({
+  standalone: false,
   selector: 'app-main-page',
   templateUrl: './main-page.component.html',
   styleUrls: ['./main-page.component.scss'],

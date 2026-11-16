@@ -1,5 +1,5 @@
 import { createSelector } from '@ngrx/store';
-import { AppStateInterface } from 'src/app/types/appState.interface';
+import { AppStateInterface } from '../../types/appState.interface';
 
 export const selectFeature = (state: AppStateInterface) => state.cart;
 
@@ -18,7 +18,7 @@ export const selectPizzas = createSelector(
   (state) => state.pizzas
 );
 
-export const selectPizzaQuantity = (props: { id: string }) =>
+export const selectPizzaQuantity = (props: { id: number }) =>
   createSelector(
     selectFeature,
     (state) => state.pizzas.find((el) => el.id === props.id)?.quantity

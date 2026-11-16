@@ -9,8 +9,8 @@ import { Pizzeria } from '../types/Pizzeria';
 export class SelectOrderTypePopupService {
   private display = new BehaviorSubject<boolean>(false);
   private selectedPizzeria = new BehaviorSubject<Pizzeria>({
-    id: '',
-    city_id: '',
+    id: 0,
+    city_id: 0,
     address: '',
   });
 

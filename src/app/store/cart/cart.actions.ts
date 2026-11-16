@@ -1,5 +1,5 @@
 import { createAction, props } from '@ngrx/store';
-import { Pizza } from 'src/app/types/Pizza';
+import { Pizza } from '../../types/Pizza';
 import { CartPizza } from './cart.reducer';
 
 export const addToCart = createAction(
@@ -11,10 +11,10 @@ export const clearCart = createAction('[Cart Store] Clear Cart');
 
 export const removePizza = createAction(
   '[Cart Store] Remove Pizza',
-  props<{ pizzaId: string }>()
+  props<{ pizzaId: number }>()
 );
 
 export const removeOnePizza = createAction(
   '[Cart Store] Remove One Pizza',
-  props<{ pizzaId: string }>()
+  props<{ pizzaId: number }>()
 );

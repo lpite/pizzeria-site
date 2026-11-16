@@ -4,6 +4,7 @@ import { cityValidator } from './types/City';
 import { AuthService } from './auth/auth.service';
 
 @Component({
+  standalone: false,
   selector: 'app-root',
   templateUrl: './app.component.html',
   styleUrls: ['./app.component.scss'],
@@ -14,11 +15,17 @@ export class AppComponent implements OnInit {
     private authService: AuthService
   ) {}
   ngOnInit(): void {
-    const savedCity = cityValidator.parse(
-      JSON.parse(localStorage.getItem('city') || '')
-    );
-
-    this.selectCityPopupService.selectCity(savedCity || '');
+    try {
+      const raw = localStorage.getItem('city');
+      if (raw) {
+        const savedCity = cityValidator.parse(JSON.parse(raw));
+        if (savedCity) {
+          this.selectCityPopupService.selectCity(savedCity);
+        }
+      }
+    } catch {
+      // ignore invalid stored city
+    }
     void this.authService.ensureAnonymousSession();
   }
 }

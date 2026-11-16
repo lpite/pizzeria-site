@@ -33,7 +33,9 @@ export default async function handler(
     }
 
     const pizzas = await query.execute();
-    response.status(200).json(pizzas);
+    response.status(200).json(
+      pizzas.map((pizza) => ({ ...pizza, price: Number(pizza.price) }))
+    );
   } catch (error) {
     console.error(error);
     response.status(500).json([]);

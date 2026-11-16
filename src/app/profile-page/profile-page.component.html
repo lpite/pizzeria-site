@@ -1,0 +1,20 @@
+<div class="container">
+  <h2>Мій профіль</h2>
+
+  <div *ngIf="isLoading">Завантаження...</div>
+
+  <div *ngIf="!isLoading && !orders.length">
+    <p>У вас ще немає замовлень.</p>
+  </div>
+
+  <div *ngFor="let order of orders" class="order">
+    <h3>Замовлення #{{ order.id }}</h3>
+    <p>Сума: {{ order.sum }} ₴</p>
+    <p>Спосіб оплати: {{ order.paymentMethod }}</p>
+    <ul>
+      <li *ngFor="let pizza of order.pizzas">
+        {{ pizza.name }} × {{ pizza.quantity }} — {{ pizza.price }} ₴
+      </li>
+    </ul>
+  </div>
+</div>
