@@ -24,10 +24,12 @@
     "@ngrx/effects": "^16.0.1",
     "@ngrx/store": "^16.0.1",
     "@ngrx/store-devtools": "^16.0.1",
+    "better-auth": "^1.7.25",
     "kysely": "^0.25.0",
     "pg": "^8.11.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.5.3",
+    "vercel": "^65.16.0",
     "zod": "^3.21.4",
     "zone.js": "~0.13.0"
   },

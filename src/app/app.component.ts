@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { PopUpService } from './select-city-popup/select-city-popup.service';
 import { cityValidator } from './types/City';
+import { AuthService } from './auth/auth.service';
 
 @Component({
   selector: 'app-root',
@@ -8,12 +9,16 @@ import { cityValidator } from './types/City';
   styleUrls: ['./app.component.scss'],
 })
 export class AppComponent implements OnInit {
-  constructor(private selectCityPopupService: PopUpService) {}
+  constructor(
+    private selectCityPopupService: PopUpService,
+    private authService: AuthService
+  ) {}
   ngOnInit(): void {
     const savedCity = cityValidator.parse(
       JSON.parse(localStorage.getItem('city') || '')
     );
 
     this.selectCityPopupService.selectCity(savedCity || '');
+    void this.authService.ensureAnonymousSession();
   }
 }
