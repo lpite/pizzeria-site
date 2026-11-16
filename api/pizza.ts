@@ -1,37 +1,41 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { Database } from 'db/db';
 
-import { Kysely, PostgresDialect, Generated } from 'kysely';
-import pg from 'pg';
+import { db } from './_db';
+import { getQueryParam } from './_utils';
 
-const db = new Kysely<Database>({
-  dialect: new PostgresDialect({
-    pool: new pg.Pool({
-      host: process.env?.['DB_HOST_URL'],
-      database: process.env?.['DB_NAME'],
-      port: parseInt(process.env?.['DB_PORT'] || ''),
-      user: process.env?.['DB_USER'],
-      password: process.env?.['DB_PASSWORD'],
-    }),
-  }),
-});
-export default async function (
+const ORDER_BY_COLUMNS = ['categoryId', 'price', 'name'] as const;
+
+export default async function handler(
   request: VercelRequest,
   response: VercelResponse
-) {
-  const { sortById, categoryId } = request.query;
-  const orderBy: Array<'categoryId' | 'price' | 'name'> = [
-    'categoryId',
-    'price',
-    'name',
-  ];
-  const pizzas = db
-    .selectFrom('pizza')
-    .selectAll()
-    .where('categoryId', '=', parseInt(categoryId[0]))
-    .orderBy(orderBy[parseInt(sortById[0])] || 'categoryId');
-  if (categoryId === '0') {
-    return response.send(await pizzas.clearWhere().execute());
+): Promise<void> {
+  if (request.method !== 'GET') {
+    response.status(405).json({ error: 'Method not allowed' });
+    return;
   }
-  return response.send(await pizzas.execute());
+
+  try {
+    const categoryId = getQueryParam(request.query['categoryId']);
+    const sortById = getQueryParam(request.query['sortById']);
+
+    const sortIndex = parseInt(sortById ?? '0', 10);
+    const orderColumn =
+      ORDER_BY_COLUMNS[Number.isNaN(sortIndex) ? 0 : sortIndex] ??
+      'categoryId';
+
+    let query = db
+      .selectFrom('pizza')
+      .selectAll()
+      .orderBy(orderColumn);
+
+    if (categoryId && categoryId !== '0') {
+      query = query.where('categoryId', '=', parseInt(categoryId, 10));
+    }
+
+    const pizzas = await query.execute();
+    response.status(200).json(pizzas);
+  } catch (error) {
+    console.error(error);
+    response.status(500).json([]);
+  }
 }

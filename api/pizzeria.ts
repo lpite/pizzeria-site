@@ -1,35 +1,26 @@
-import { VercelRequest, VercelResponse } from '@vercel/node';
-
-import type { Database } from 'db/db';
-
-import { Kysely, PostgresDialect, Generated } from 'kysely';
-import pg from 'pg';
+import type { VercelRequest, VercelResponse } from '@vercel/node';
 
 import zod from 'zod';
 
-export default async function (
+import { db } from './_db';
+
+const queryValidator = zod.object({
+  cityId: zod
+    .string()
+    .nonempty()
+    .transform((value) => parseInt(value, 10)),
+});
+
+export default async function handler(
   request: VercelRequest,
   response: VercelResponse
-) {
-  try {
-    const db = new Kysely<Database>({
-      dialect: new PostgresDialect({
-        pool: new pg.Pool({
-          host: process.env?.['DB_HOST_URL'],
-          database: process.env?.['DB_NAME'],
-          port: parseInt(process.env?.['DB_PORT'] || ''),
-          user: process.env?.['DB_USER'],
-          password: process.env?.['DB_PASSWORD'],
-        }),
-      }),
-    });
+): Promise<void> {
+  if (request.method !== 'GET') {
+    response.status(405).json({ error: 'Method not allowed' });
+    return;
+  }
 
-    const queryValidator = zod.object({
-      cityId: zod
-        .string()
-        .nonempty()
-        .transform((val) => parseInt(val)),
-    });
+  try {
     const { cityId } = queryValidator.parse(request.query);
 
     const pizzerias = await db
@@ -37,9 +28,10 @@ export default async function (
       .selectAll()
       .where('city_id', '=', cityId)
       .execute();
-    response.send(pizzerias);
+
+    response.status(200).json(pizzerias);
   } catch (error) {
     console.error(error);
-    response.send([]);
+    response.status(200).json([]);
   }
 }

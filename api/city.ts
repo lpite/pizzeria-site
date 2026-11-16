@@ -1,21 +1,17 @@
-import { VercelRequest, VercelResponse } from '@vercel/node';
-import { Database } from 'db/db';
-import { Kysely, PostgresDialect } from 'kysely';
-import pg from 'pg';
+import type { VercelRequest, VercelResponse } from '@vercel/node';
 
-export default async function (_: VercelRequest, response: VercelResponse) {
+import { db } from './_db';
+
+export default async function handler(
+  request: VercelRequest,
+  response: VercelResponse
+): Promise<void> {
+  if (request.method !== 'GET') {
+    response.status(405).json({ error: 'Method not allowed' });
+    return;
+  }
+
   try {
-    const db = new Kysely<Database>({
-      dialect: new PostgresDialect({
-        pool: new pg.Pool({
-          host: process.env?.['DB_HOST_URL'],
-          database: process.env?.['DB_NAME'],
-          port: parseInt(process.env?.['DB_PORT'] || ''),
-          user: process.env?.['DB_USER'],
-          password: process.env?.['DB_PASSWORD'],
-        }),
-      }),
-    });
     const cities = await db
       .selectFrom('city')
       .leftJoin('pizzeria', 'pizzeria.city_id', 'city.id')
@@ -27,6 +23,7 @@ export default async function (_: VercelRequest, response: VercelResponse) {
       .orderBy('pizzerias_quantity')
       .groupBy(['city.name', 'city.id'])
       .execute();
+
     const bigCities = await db
       .selectFrom('city')
       .leftJoin('pizzeria', 'pizzeria.city_id', 'city.id')
@@ -37,12 +34,13 @@ export default async function (_: VercelRequest, response: VercelResponse) {
       .groupBy(['city.name', 'city.id'])
       .limit(2)
       .execute();
-    response.send({
+
+    response.status(200).json({
       big_cities: bigCities,
-      cities: cities,
+      cities,
     });
   } catch (error) {
-    console.log(error);
-    response.send([]);
+    console.error(error);
+    response.status(500).json({ big_cities: [], cities: [] });
   }
 }
