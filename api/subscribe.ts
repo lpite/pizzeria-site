@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 
 import zod from 'zod';
 
-import { db } from './_db';
+import { db } from '../lib/db';
 
 const bodyValidator = zod.object({
   name: zod.string().regex(/[А-Яа-яЇїЄє ]/g),

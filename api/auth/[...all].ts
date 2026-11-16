@@ -1,5 +1,5 @@
 import { toNodeHandler } from 'better-auth/node';
 
-import { auth } from '../_auth';
+import { auth } from '../../lib/auth';
 
 export default toNodeHandler(auth);

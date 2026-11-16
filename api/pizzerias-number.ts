@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 
-import { db } from './_db';
+import { db } from '../lib/db';
 
 export default async function handler(
   request: VercelRequest,
