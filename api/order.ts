@@ -3,8 +3,8 @@ import { fromNodeHeaders } from 'better-auth/node';
 
 import zod from 'zod';
 
-import { db } from '../lib/db';
-import { auth } from '../lib/auth';
+import { db } from '../lib/db.js';
+import { auth } from '../lib/auth.js';
 
 const bodyValidator = zod.object({
   customer: zod.object({

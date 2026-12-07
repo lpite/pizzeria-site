@@ -1,7 +1,7 @@
 import { Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 
-import { Database } from '../db/db';
+import { Database } from '../db/db.js';
 
 export const db = new Kysely<Database>({
   dialect: new PostgresDialect({

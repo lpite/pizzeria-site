@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 
-import { db } from '../lib/db';
-import { getQueryParam } from '../lib/utils';
+import { db } from '../lib/db.js';
+import { getQueryParam } from '../lib/utils.js';
 
 const ORDER_BY_COLUMNS = ['categoryId', 'price', 'name'] as const;
 

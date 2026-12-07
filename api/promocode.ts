@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 
 import zod from 'zod';
 
-import { db } from '../lib/db';
+import { db } from '../lib/db.js';
 
 const queryValidator = zod.object({
   promocode: zod.string().nonempty(),

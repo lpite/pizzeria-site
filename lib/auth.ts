@@ -1,7 +1,7 @@
 import { betterAuth } from 'better-auth';
 import { anonymous } from 'better-auth/plugins';
 
-import { db } from './db';
+import { db } from './db.js';
 
 export const auth = betterAuth({
   database: {

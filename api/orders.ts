@@ -1,8 +1,8 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { fromNodeHeaders } from 'better-auth/node';
 
-import { db } from '../lib/db';
-import { auth } from '../lib/auth';
+import { db } from '../lib/db.js';
+import { auth } from '../lib/auth.js';
 
 export default async function handler(
   request: VercelRequest,
