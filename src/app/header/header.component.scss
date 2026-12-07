@@ -52,3 +52,47 @@
     font-weight: 600;
   }
 }
+
+@media screen and (max-width: 640px) {
+  .header {
+    padding: 20px 0;
+  }
+  .header .container {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .header__left {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .header__logo {
+    margin-right: 12px;
+  }
+  .header__logo img {
+    height: 40px;
+    width: auto;
+    margin-right: 10px;
+  }
+  .header__logo h1 {
+    font-size: 20px;
+  }
+  .header__logo p {
+    font-size: 13px;
+  }
+  .header__order_to {
+    font-size: 15px;
+    text-align: right;
+  }
+  .header .button {
+    padding: 8px 14px;
+    min-width: 0;
+    font-size: 14px;
+  }
+  .header__cart {
+    margin-left: auto;
+  }
+  .button__delimiter {
+    margin-left: 8px;
+    margin-right: 8px;
+  }
+}

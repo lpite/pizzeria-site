@@ -1,8 +1,11 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
+import { Store } from '@ngrx/store';
+import { of } from 'rxjs';
 import { AppComponent } from './app.component';
 import { AuthService } from './auth/auth.service';
+import { CartStorageService } from './store/cart/cart-storage.service';
 
 describe('AppComponent', () => {
   beforeEach(() =>
@@ -14,6 +17,14 @@ describe('AppComponent', () => {
         {
           provide: AuthService,
           useValue: { ensureAnonymousSession: () => Promise.resolve() },
+        },
+        {
+          provide: Store,
+          useValue: { select: () => of(null), dispatch: () => {} },
+        },
+        {
+          provide: CartStorageService,
+          useValue: { load: () => null, save: () => {} },
         },
       ],
     })

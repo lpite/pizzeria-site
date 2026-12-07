@@ -76,6 +76,7 @@ export default async function handler(
         customer_phonenumber: customer.phoneNumber,
         sum: orderSum,
         payment_method: paymentMethod,
+        status: 'new',
         userId: session?.user?.id ?? null,
       })
       .executeTakeFirstOrThrow();

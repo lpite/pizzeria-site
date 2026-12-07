@@ -41,6 +41,7 @@ export default async function handler(
           id: order.id,
           sum: Number(order.sum),
           paymentMethod: order.payment_method,
+          status: order.status,
           createdAt: order.created_at,
           pizzas: pizzas.map((pizza) => ({
             ...pizza,

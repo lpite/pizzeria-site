@@ -1,0 +1,66 @@
+<div class="container">
+  <h2>Адмін-панель</h2>
+
+  <div *ngIf="authorized === false && !isLoading" class="admin-login">
+    <p>Введіть пароль адміністратора, щоб переглянути замовлення.</p>
+    <div class="admin-login__row">
+      <input
+        type="password"
+        [(ngModel)]="password"
+        (keyup.enter)="login()"
+        placeholder="Пароль"
+        class="input"
+      />
+      <button (click)="login()" class="button button--black">
+        <span>Увійти</span>
+      </button>
+    </div>
+    <p *ngIf="error" class="admin-error">{{ error }}</p>
+  </div>
+
+  <div *ngIf="authorized === true">
+    <div class="admin-top">
+      <button (click)="loadOrders()" class="button button--outline">
+        <span>Оновити</span>
+      </button>
+      <button (click)="logout()" class="button button--outline">
+        <span>Вийти</span>
+      </button>
+    </div>
+
+    <div *ngIf="isLoading">Завантаження...</div>
+    <p *ngIf="error" class="admin-error">{{ error }}</p>
+    <p *ngIf="!isLoading && !orders.length">Замовлень поки немає.</p>
+
+    <div *ngFor="let order of orders" class="order">
+      <div class="order__head">
+        <h3>Замовлення #{{ order.id }}</h3>
+        <span [class]="statusClass(order.status)">{{
+          statusLabels[order.status]
+        }}</span>
+      </div>
+      <p>
+        {{ order.customerName }} · {{ order.customerPhone }} ·
+        {{ order.createdAt | date: 'medium' }}
+      </p>
+      <p>Сума: {{ order.sum }} ₴ · Спосіб оплати: {{ order.paymentMethod }}</p>
+      <ul>
+        <li *ngFor="let pizza of order.pizzas">
+          {{ pizza.name }} × {{ pizza.quantity }} — {{ pizza.price }} ₴
+        </li>
+      </ul>
+      <label class="order__status">
+        Статус:
+        <select
+          [ngModel]="order.status"
+          (ngModelChange)="setStatus(order, $event)"
+          class="input"
+        >
+          <option *ngFor="let s of statuses" [value]="s">
+            {{ statusLabels[s] }}
+          </option>
+        </select>
+      </label>
+    </div>
+  </div>
+</div>

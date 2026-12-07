@@ -1,21 +1,7 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { AuthService } from '../auth/auth.service';
-
-interface OrderPizza {
-  id: number;
-  name: string;
-  price: number;
-  quantity: number;
-}
-
-interface Order {
-  id: number;
-  sum: number;
-  paymentMethod: string;
-  createdAt: string;
-  pizzas: OrderPizza[];
-}
+import { ORDER_STATUS_LABELS, type Order } from '../types/order';
 
 @Component({
   standalone: false,
@@ -26,21 +12,32 @@ interface Order {
 export class ProfilePageComponent implements OnInit {
   orders: Order[] = [];
   isLoading = true;
+  hasError = false;
+  statusLabels = ORDER_STATUS_LABELS;
 
   constructor(
     private http: HttpClient,
-    private authService: AuthService
+    private authService: AuthService,
+    private cdr: ChangeDetectorRef
   ) {}
 
   async ngOnInit(): Promise<void> {
-    await this.authService.ensureAnonymousSession();
+    try {
+      await this.authService.ensureAnonymousSession();
+    } catch {
+      this.isLoading = false;
+      this.hasError = true;
+      return;
+    }
     this.http.get<Order[]>('/api/orders/', { withCredentials: true }).subscribe({
       next: (orders) => {
         this.orders = orders;
         this.isLoading = false;
+        this.cdr.markForCheck();
       },
       error: () => {
         this.isLoading = false;
+        this.hasError = true;
       },
     });
   }

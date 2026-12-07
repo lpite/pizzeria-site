@@ -47,3 +47,22 @@
     color: red;
   }
 }
+
+@media screen and (max-width: 640px) {
+  .contact_form {
+    .contact_form__inputs {
+      flex-direction: column;
+      width: 100%;
+      align-items: stretch;
+    }
+
+    .contact_form__label {
+      max-width: none;
+    }
+
+    .contact_form__input {
+      width: 100%;
+      margin: 0;
+    }
+  }
+}

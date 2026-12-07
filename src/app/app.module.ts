@@ -1,7 +1,7 @@
 import { NgModule, isDevMode } from '@angular/core';
 import { BrowserModule } from '@angular/platform-browser';
 import { HttpClientModule } from '@angular/common/http';
-import { ReactiveFormsModule } from '@angular/forms';
+import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 
 import { AppRoutingModule } from './app-routing.module';
 import { AppComponent } from './app.component';
@@ -25,6 +25,7 @@ import { ContactPageComponent } from './contact-page/contact-page.component';
 import { OurTeamPageComponent } from './our-team-page/our-team-page.component';
 import { CheckoutPageComponent } from './checkout-page/checkout-page.component';
 import { ProfilePageComponent } from './profile-page/profile-page.component';
+import { AdminPageComponent } from './admin-page/admin-page.component';
 import { SelectCityPopupComponent } from './select-city-popup/select-city-popup.component';
 import { SelectDeliveryTypePopupComponent } from './select-delivery-type-popup/select-delivery-type-popup.component';
 
@@ -44,6 +45,7 @@ import { SelectDeliveryTypePopupComponent } from './select-delivery-type-popup/s
     OurTeamPageComponent,
     CheckoutPageComponent,
     ProfilePageComponent,
+    AdminPageComponent,
     SelectCityPopupComponent,
     SelectDeliveryTypePopupComponent,
   ],
@@ -51,6 +53,7 @@ import { SelectDeliveryTypePopupComponent } from './select-delivery-type-popup/s
     BrowserModule,
     AppRoutingModule,
     HttpClientModule,
+    FormsModule,
     ReactiveFormsModule,
     StoreModule.forRoot({ filters: filterReducer, cart: cartReducer }),
     StoreDevtoolsModule.instrument({

@@ -92,3 +92,44 @@
   color: #fe5f1e;
   padding: 5px 0;
 }
+
+@media screen and (max-width: 640px) {
+  .body {
+    width: calc(100vw - 32px);
+    max-width: 900px;
+    height: auto;
+    max-height: 88vh;
+    padding: 20px;
+    overflow-y: auto;
+  }
+  .body_top {
+    font-size: 24px;
+  }
+  .body_top img {
+    height: 32px;
+    width: auto;
+    margin-right: 12px;
+  }
+  .location_search {
+    height: auto;
+    padding: 10px 0 20px;
+  }
+  .location_search .input {
+    width: 100%;
+    max-width: 350px;
+  }
+  .popular_cities_container {
+    flex-wrap: wrap;
+    gap: 4px 0;
+  }
+  .popular_cities_container .popular_city_button {
+    font-size: 18px;
+    margin-right: 10px;
+  }
+  .cities_table {
+    overflow-x: auto;
+  }
+  .table_col {
+    min-width: 150px;
+  }
+}

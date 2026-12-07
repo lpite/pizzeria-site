@@ -18,3 +18,8 @@ export const removeOnePizza = createAction(
   '[Cart Store] Remove One Pizza',
   props<{ pizzaId: number }>()
 );
+
+export const restoreCart = createAction(
+  '[Cart Store] Restore Cart',
+  props<{ pizzas: CartPizza[] }>()
+);

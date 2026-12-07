@@ -3,14 +3,32 @@
 
   <div *ngIf="isLoading">Завантаження...</div>
 
-  <div *ngIf="!isLoading && !orders.length">
-    <p>У вас ще немає замовлень.</p>
+  <div *ngIf="!isLoading && hasError">
+    <p>Не вдалося завантажити замовлення. Спробуйте оновити сторінку.</p>
+  </div>
+
+  <div *ngIf="!isLoading && !hasError && !orders.length" class="profile profile--empty">
+    <h2>У вас ще немає замовлень 😕</h2>
+    <p>
+      Схоже, ви ще нічого не замовляли.<br />
+      Перейдіть на головну сторінку та оберіть свою піцу!
+    </p>
+    <img height="300" width="255" src="/assets/icons/empty-cart.png" alt="Немає замовлень" />
+    <a routerLink="/" class="button button--black">
+      <span>Замовити піцу</span>
+    </a>
   </div>
 
   <div *ngFor="let order of orders" class="order">
-    <h3>Замовлення #{{ order.id }}</h3>
+    <div class="order__head">
+      <h3>Замовлення #{{ order.id }}</h3>
+      <span [class]="'status status--' + order.status">{{
+        statusLabels[order.status]
+      }}</span>
+    </div>
     <p>Сума: {{ order.sum }} ₴</p>
     <p>Спосіб оплати: {{ order.paymentMethod }}</p>
+    <p>Дата: {{ order.createdAt | date: 'medium' }}</p>
     <ul>
       <li *ngFor="let pizza of order.pizzas">
         {{ pizza.name }} × {{ pizza.quantity }} — {{ pizza.price }} ₴

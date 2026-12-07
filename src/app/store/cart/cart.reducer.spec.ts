@@ -3,6 +3,7 @@ import {
   clearCart,
   removeOnePizza,
   removePizza,
+  restoreCart,
 } from './cart.actions';
 import { CartPizza, CartStateInterface, cartReducer } from './cart.reducer';
 
@@ -117,5 +118,57 @@ describe('cartReducer (order creation flow: cart state)', () => {
     const next = cartReducer(state, { type: '[Cart] Unknown' } as never);
 
     expect(next).toEqual(state);
+  });
+
+  it('restoreCart restores pizzas and recomputes totals', () => {
+    const state = cartReducer(
+      emptyState,
+      restoreCart({
+        pizzas: [
+          { ...margherita, quantity: 2 },
+          { ...pepperoni, quantity: 3 },
+        ],
+      })
+    );
+
+    expect(state.pizzas.length).toBe(2);
+    expect(state.pizzas.find((p) => p.id === 1)?.quantity).toBe(2);
+    expect(state.totalCount).toBe(5);
+    expect(state.totalPrice).toBe(250 * 2 + 300 * 3);
+  });
+
+  it('restoreCart ignores stored totals and drops invalid entries', () => {
+    const state = cartReducer(
+      emptyState,
+      restoreCart({
+        pizzas: [
+          // stale totals must not be trusted; row with bad price is dropped
+          { ...margherita, quantity: 2, price: NaN },
+          { ...pepperoni },
+          { ...margherita, id: 3, quantity: 0 },
+        ],
+      })
+    );
+
+    expect(state.pizzas.length).toBe(2);
+    // quantity 0 falls back to 1
+    expect(state.pizzas.find((p) => p.id === 3)?.quantity).toBe(1);
+    expect(state.pizzas.find((p) => p.id === 2)?.quantity).toBe(1);
+    expect(state.totalCount).toBe(2);
+    expect(state.totalPrice).toBe(300 + 250);
+  });
+
+  it('restoreCart strips stray fields leaked from dispatched actions', () => {
+    const dirty = {
+      ...margherita,
+      quantity: 1,
+      type: '[Cart Store] Add To Cart',
+    };
+
+    const state = cartReducer(emptyState, restoreCart({ pizzas: [dirty] }));
+
+    expect(state.pizzas.length).toBe(1);
+    expect(state.pizzas[0]).toEqual(margherita);
+    expect('type' in state.pizzas[0]).toBe(false);
   });
 });

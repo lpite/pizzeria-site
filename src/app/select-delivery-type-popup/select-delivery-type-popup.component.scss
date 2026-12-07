@@ -37,3 +37,28 @@
     color: rgb(92, 99, 112);
   }
 }
+
+@media screen and (max-width: 640px) {
+  .body {
+    width: calc(100vw - 32px);
+    max-width: 640px;
+    height: auto;
+    max-height: 88vh;
+    padding: 20px;
+    overflow-y: auto;
+  }
+  .body__title {
+    font-size: 24px;
+  }
+  .body__items {
+    margin-top: 20px;
+  }
+  .radio_button_item {
+    width: 100%;
+    height: auto;
+    min-height: 70px;
+    .name {
+      font-size: 19px;
+    }
+  }
+}

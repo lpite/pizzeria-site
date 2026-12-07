@@ -1,0 +1,105 @@
+.container {
+  padding: 24px;
+}
+
+.admin-login {
+  max-width: 420px;
+}
+
+.admin-login__row {
+  display: flex;
+  gap: 12px;
+}
+
+.admin-login__row .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.admin-top {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.admin-error {
+  color: #d04444;
+}
+
+.order {
+  border: 1px solid #eee;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.order__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.status {
+  font-size: 14px;
+  font-weight: 600;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #eee;
+  white-space: nowrap;
+}
+
+.status--new {
+  background: #fff3cd;
+}
+
+.status--preparing {
+  background: #cfe2ff;
+}
+
+.status--delivering {
+  background: #e0cffc;
+}
+
+.status--done {
+  background: #d1e7dd;
+}
+
+.status--cancelled {
+  background: #f8d7da;
+}
+
+.order__status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.order__status .input {
+  width: auto;
+}
+
+@media screen and (max-width: 640px) {
+  .container {
+    padding: 16px;
+  }
+
+  .admin-login__row {
+    flex-direction: column;
+  }
+
+  .order__head {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .order__status {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .order__status .input {
+    width: 100%;
+  }
+}

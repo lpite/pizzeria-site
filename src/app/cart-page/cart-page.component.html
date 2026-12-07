@@ -90,6 +90,7 @@
         <app-pizza-cart-block
           *ngFor="let pizza of pizzas$ | async"
           [pizza]="pizza"
+          class="cart__item"
         ></app-pizza-cart-block>
       </div>
       <div class="cart__bottom">

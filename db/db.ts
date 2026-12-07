@@ -1,11 +1,22 @@
 import { Generated } from 'kysely';
 
+export const ORDER_STATUSES = [
+  'new',
+  'preparing',
+  'delivering',
+  'done',
+  'cancelled',
+] as const;
+
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
 export interface OrderTable {
   id: Generated<number>;
   customer_name: string;
   customer_phonenumber: string;
   payment_method: string;
   sum: number;
+  status: OrderStatus;
   userId?: string | null;
   created_at?: Generated<Date>;
 }

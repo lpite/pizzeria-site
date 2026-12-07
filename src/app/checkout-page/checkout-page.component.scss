@@ -154,3 +154,73 @@
   background-color: rgb(243, 243, 247);
   border: 1px solid rgb(211, 213, 222);
 }
+
+@media screen and (max-width: 900px) {
+  .container {
+    flex-direction: column;
+  }
+  .checkout_left {
+    width: 100%;
+  }
+  .checkout_order_details {
+    width: 100%;
+    margin-left: 0;
+    float: none;
+  }
+  .checkout_buttons {
+    width: 100%;
+  }
+  .form_input {
+    width: 100%;
+    max-width: 374px;
+  }
+}
+
+@media screen and (max-width: 640px) {
+  .checkout_login_form,
+  .checkout_promo_form {
+    padding: 15px 0;
+  }
+  .form_col {
+    width: 100px;
+    font-size: 15px;
+    flex-shrink: 0;
+  }
+  .form_input {
+    max-width: none;
+    min-width: 0;
+  }
+  .form_row {
+    min-width: 0;
+  }
+  .checkout_login_form .change_address_button {
+    position: static;
+    margin-left: 8px;
+    flex-shrink: 0;
+  }
+  .checkout_promo_form .form_row {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .checkout_promo_form .button {
+    width: 100%;
+  }
+  .checkout_payment_form {
+    padding: 20px;
+  }
+  .payment_method {
+    flex-wrap: wrap;
+  }
+  .card_form {
+    width: 100%;
+  }
+  .checkout_buttons {
+    flex-direction: column;
+  }
+  .checkout_buttons .button {
+    width: 100%;
+  }
+  .checkout_order_details {
+    padding: 20px;
+  }
+}

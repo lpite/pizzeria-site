@@ -18,6 +18,26 @@ const initialState: CartStateInterface = {
   pizzas: [],
 };
 
+function toValidCartPizza(pizza: CartPizza): CartPizza | null {
+  const id = Number(pizza?.id);
+  const price = Number(pizza?.price);
+  const quantity = Math.floor(Number(pizza?.quantity));
+
+  if (!Number.isFinite(id) || !Number.isFinite(price) || price < 0) {
+    return null;
+  }
+
+  return {
+    id,
+    name: String(pizza?.name ?? ''),
+    price,
+    imageUrl: String(pizza?.imageUrl ?? ''),
+    categoryId: Number(pizza?.categoryId) || 0,
+    ...(pizza?.inFuture === undefined ? {} : { inFuture: !!pizza.inFuture }),
+    quantity: Number.isFinite(quantity) && quantity > 0 ? quantity : 1,
+  };
+}
+
 export const cartReducer = createReducer(
   initialState,
   on(CartActions.addToCart, (state, pizza) => {
@@ -50,6 +70,19 @@ export const cartReducer = createReducer(
     }
   }),
   on(CartActions.clearCart, (state) => initialState),
+  on(CartActions.restoreCart, (state, { pizzas }) => {
+    const restored = (pizzas ?? [])
+      .map(toValidCartPizza)
+      .filter((pizza): pizza is CartPizza => pizza !== null);
+    return {
+      pizzas: restored,
+      totalCount: restored.reduce((sum, pizza) => sum + pizza.quantity, 0),
+      totalPrice: restored.reduce(
+        (sum, pizza) => sum + pizza.price * pizza.quantity,
+        0
+      ),
+    };
+  }),
   on(CartActions.removePizza, (state, { pizzaId }) => {
     const pizza = state.pizzas.find((el) => el.id === pizzaId);
     return {
