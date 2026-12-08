@@ -19,6 +19,15 @@
   margin-top: 40px;
 }
 
+.body__prompt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  margin-top: 40px;
+  font-size: 18px;
+}
+
 .radio_button_item {
   height: 88px;
   width: 260px;

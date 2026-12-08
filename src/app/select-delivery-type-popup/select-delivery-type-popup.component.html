@@ -11,7 +11,7 @@
       </svg>
     </button>
     <h2 class="body__title">Адреси</h2>
-    <div class="body__items">
+    <div class="body__items" *ngIf="selectedCity?.id; else noCity">
       <label
         *ngFor="let pizzeria of pizzerias; let i = index"
         class="radio_button_item"
@@ -32,5 +32,13 @@
         </div>
       </label>
     </div>
+    <ng-template #noCity>
+      <div class="body__prompt">
+        <p>Спочатку оберіть місто, щоб побачити адреси піцерій.</p>
+        <button class="button button--black" (click)="chooseCityFirst()">
+          <span>Обрати місто</span>
+        </button>
+      </div>
+    </ng-template>
   </div>
 </div>

@@ -25,16 +25,21 @@ export class AppComponent implements OnInit, OnDestroy {
     private cartStorage: CartStorageService
   ) {}
   ngOnInit(): void {
+    let hasCity = false;
     try {
       const raw = localStorage.getItem('city');
       if (raw) {
         const savedCity = cityValidator.parse(JSON.parse(raw));
         if (savedCity) {
           this.selectCityPopupService.selectCity(savedCity);
+          hasCity = true;
         }
       }
     } catch {
       // ignore invalid stored city
+    }
+    if (!hasCity && !window.location.pathname.startsWith('/admin')) {
+      this.selectCityPopupService.open();
     }
     const savedPizzas = this.cartStorage.load();
     if (savedPizzas?.length) {

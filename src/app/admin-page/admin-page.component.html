@@ -14,12 +14,26 @@
   <div *ngIf="authorized === true">
     <div class="admin-top">
       <span *ngIf="userEmail" class="admin-user">{{ userEmail }}</span>
+      <button
+        *ngIf="notificationsEnabled !== true"
+        (click)="enableNotifications()"
+        class="button button--outline"
+      >
+        <span>Увімкнути сповіщення</span>
+      </button>
       <button (click)="loadOrders()" class="button button--outline">
         <span>Оновити</span>
       </button>
       <button (click)="signOut()" class="button button--outline">
         <span>Вийти</span>
       </button>
+    </div>
+
+    <div class="toasts" aria-live="polite">
+      <div *ngFor="let toast of toasts" class="toast" (click)="dismissToast(toast.id)">
+        <strong>Нове замовлення #{{ toast.id }}</strong>
+        <span>{{ toast.customerName }} · {{ toast.sum }} ₴</span>
+      </div>
     </div>
 
     <div *ngIf="isLoading">Завантаження...</div>

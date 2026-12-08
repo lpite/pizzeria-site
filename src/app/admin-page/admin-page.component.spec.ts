@@ -1,4 +1,10 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+  ComponentFixture,
+  TestBed,
+  discardPeriodicTasks,
+  fakeAsync,
+  tick,
+} from '@angular/core/testing';
 import {
   HttpClientTestingModule,
   HttpTestingController,
@@ -38,7 +44,13 @@ describe('AdminPageComponent', () => {
     httpMock = TestBed.inject(HttpTestingController);
   });
 
+
+  function openCount(): number {
+    return (httpMock as unknown as { open: unknown[] }).open.length;
+  }
+
   afterEach(() => {
+    fixture.destroy();
     httpMock.verify();
   });
 
@@ -112,4 +124,73 @@ describe('AdminPageComponent', () => {
     );
     expect(component.orders[0].status).toBe('preparing');
   });
+
+  it('polls for orders and toasts on a new arrival', fakeAsync(() => {
+    getSessionUser.and.resolveTo({
+      id: 'admin-1',
+      email: 'boss@example.com',
+      isAnonymous: false,
+    });
+    fixture.detectChanges();
+    tick();
+    httpMock.expectOne('/api/admin/orders/').flush([mockOrder]);
+    tick();
+    expect(component.toasts.length).toBe(0);
+
+    tick(10000);
+    httpMock
+      .expectOne('/api/admin/orders/')
+      .flush([{ ...mockOrder }, { ...mockOrder, id: 2 }]);
+    tick();
+    expect(component.toasts.length).toBe(1);
+    expect(component.toasts[0].id).toBe(2);
+
+    discardPeriodicTasks();
+    fixture.destroy();
+  }));
+
+  it('does not toast for already known orders', fakeAsync(() => {
+    getSessionUser.and.resolveTo({
+      id: 'admin-1',
+      email: 'boss@example.com',
+      isAnonymous: false,
+    });
+    fixture.detectChanges();
+    tick();
+    httpMock.expectOne('/api/admin/orders/').flush([mockOrder]);
+    tick();
+
+    tick(10000);
+    httpMock.expectOne('/api/admin/orders/').flush([mockOrder]);
+    tick();
+    expect(component.toasts.length).toBe(0);
+
+    discardPeriodicTasks();
+    fixture.destroy();
+  }));
+
+  it('dismisses a toast on click', fakeAsync(() => {
+    getSessionUser.and.resolveTo({
+      id: 'admin-1',
+      email: 'boss@example.com',
+      isAnonymous: false,
+    });
+    fixture.detectChanges();
+    tick();
+    httpMock.expectOne('/api/admin/orders/').flush([mockOrder]);
+    tick();
+
+    tick(10000);
+    httpMock
+      .expectOne('/api/admin/orders/')
+      .flush([{ ...mockOrder }, { ...mockOrder, id: 3 }]);
+    tick();
+    expect(component.toasts.length).toBe(1);
+
+    component.dismissToast(3);
+    expect(component.toasts.length).toBe(0);
+
+    discardPeriodicTasks();
+    fixture.destroy();
+  }));
 });

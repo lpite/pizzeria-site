@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, ChangeDetectorRef, OnInit } from '@angular/core';
 import { Observable, retry } from 'rxjs';
 import { SelectOrderTypePopupService } from './select-delivery-type-popup.component.service';
 import { Pizzeria } from '../types/Pizzeria';
@@ -21,23 +21,34 @@ export class SelectDeliveryTypePopupComponent implements OnInit {
   constructor(
     private popupService: SelectOrderTypePopupService,
     private selectCityPopupService: PopUpService,
-    private http: HttpClient
+    private http: HttpClient,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit(): void {
     this.display$ = this.popupService.watch();
     this.selectedPizzeria$ = this.popupService.getSelectedPizzeria();
     this.selectCityPopupService.getSelectedCity().subscribe((city) => {
-      console.log(city)
       this.selectedCity = city;
+      if (!city?.id) {
+        this.pizzerias = [];
+        this.cdr.markForCheck();
+        return;
+      }
       this.http
-        .get<Pizzeria[]>(`/api/pizzeria/?cityId=${this.selectedCity.id}`)
+        .get<Pizzeria[]>(`/api/pizzeria/?cityId=${city.id}`)
         .subscribe({
           next: (pizzerias) => {
             this.pizzerias = pizzerias;
+            this.cdr.markForCheck();
           },
         });
     });
+  }
+
+  chooseCityFirst(): void {
+    this.popupService.close();
+    this.selectCityPopupService.open();
   }
 
   setPizzeria(pizzeria: Pizzeria) {

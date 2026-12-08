@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, Inject, Input, OnInit } from '@angular/core';
+import { Component, ChangeDetectorRef, Inject, Input, OnInit } from '@angular/core';
 import { PopUpService } from './select-city-popup.service';
 import { Observable } from 'rxjs';
 import { DOCUMENT } from '@angular/common';
@@ -30,6 +30,7 @@ export class SelectCityPopupComponent implements OnInit {
   constructor(
     private http: HttpClient,
     private popupService: PopUpService,
+    private cdr: ChangeDetectorRef,
     @Inject(DOCUMENT) private document: Document
   ) {}
 
@@ -56,6 +57,7 @@ export class SelectCityPopupComponent implements OnInit {
         next: ({ big_cities, cities }) => {
           this.bigCities = big_cities;
           this.cities = cities;
+          this.cdr.markForCheck();
         },
       });
     this.http
@@ -64,6 +66,7 @@ export class SelectCityPopupComponent implements OnInit {
         next: ({ pizzeriasNumber }) => {
           this.numberOfPizzeriasText =
             this.generatePizzeriasText(pizzeriasNumber);
+          this.cdr.markForCheck();
         },
       });
   }

@@ -127,9 +127,15 @@
     margin-right: 10px;
   }
   .cities_table {
-    overflow-x: auto;
+    flex-direction: column;
+    overflow-y: auto;
+    overflow-x: hidden;
   }
   .table_col {
-    min-width: 150px;
+    min-width: 0;
+    width: 100%;
+  }
+  .table_group {
+    margin-bottom: 8px;
   }
 }
