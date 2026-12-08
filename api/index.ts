@@ -51,7 +51,7 @@ function buildPaymentForOrder(
     amount: Math.round(Number(sum) * 100) / 100,
     description: `Замовлення #${orderId} Like Pizza`,
     orderId: String(orderId),
-    resultUrl: `${baseUrl}/payment/result?orderId=${orderId}`,
+    resultUrl: `${baseUrl}/api/payment/result?orderId=${orderId}`,
     serverUrl: `${baseUrl}/api/payment/callback`,
     sandbox: process.env['LIQPAY_SANDBOX'] === '1',
   });
@@ -453,6 +453,55 @@ app.post('/api/order/pay', async (c) => {
   }
 });
 
+type LiqpayCallbackPayload = {
+  order_id?: string | number;
+  status?: string;
+  amount?: number;
+};
+
+/** Applies a verified LiqPay result to the order. Returns the order id, or null. */
+async function applyLiqpayResult(
+  payload: LiqpayCallbackPayload
+): Promise<number | null> {
+  const orderId = parseInt(String(payload.order_id ?? ''), 10);
+  if (!Number.isInteger(orderId)) {
+    return null;
+  }
+
+  const order = await db
+    .selectFrom('order')
+    .selectAll()
+    .where('id', '=', orderId)
+    .executeTakeFirst();
+  if (!order) {
+    return null;
+  }
+
+  const expectedSum = Math.round(Number(order.sum) * 100) / 100;
+  const paidSum = Number(payload.amount ?? NaN);
+  const success =
+    isLiqpaySuccessStatus(payload.status) &&
+    (Number.isNaN(paidSum) || Math.abs(paidSum - expectedSum) < 0.01);
+
+  await db
+    .updateTable('order')
+    .set({ payment_status: success ? 'paid' : 'failed' })
+    .where('id', '=', orderId)
+    .execute();
+
+  return orderId;
+}
+
+function readLiqpayForm(c: {
+  req: { parseBody: () => Promise<Record<string, string | File>> };
+}): Promise<{ data: string; signature: string }> {
+  return c.req.parseBody().then((form) => ({
+    data: typeof form['data'] === 'string' ? form['data'] : '',
+    signature:
+      typeof form['signature'] === 'string' ? form['signature'] : '',
+  }));
+}
+
 app.post('/api/payment/callback', async (c) => {
   try {
     const privateKey = process.env['LIQPAY_PRIVATE_KEY'];
@@ -460,46 +509,60 @@ app.post('/api/payment/callback', async (c) => {
       return c.text('Payment is not configured', 500);
     }
 
-    const form = await c.req.parseBody();
-    const data = typeof form['data'] === 'string' ? form['data'] : '';
-    const signature = typeof form['signature'] === 'string' ? form['signature'] : '';
+    const { data, signature } = await readLiqpayForm(c);
 
     if (!verifyLiqpayCallback(privateKey, data, signature)) {
       return c.text('Bad signature', 400);
     }
 
-    const payload = decodeLiqpayData<{
-      order_id?: string | number;
-      status?: string;
-      amount?: number;
-    }>(data);
-    const orderId = parseInt(String(payload.order_id ?? ''), 10);
-    if (!Number.isInteger(orderId)) {
-      return c.text('Bad order', 400);
-    }
-
-    const order = await db
-      .selectFrom('order')
-      .selectAll()
-      .where('id', '=', orderId)
-      .executeTakeFirst();
-    if (!order) {
+    const orderId = await applyLiqpayResult(decodeLiqpayData<LiqpayCallbackPayload>(data));
+    if (orderId === null) {
       return c.text('Order not found', 404);
     }
 
-    const expectedSum = Math.round(Number(order.sum) * 100) / 100;
-    const paidSum = Number(payload.amount ?? NaN);
-    const success =
-      isLiqpaySuccessStatus(payload.status) &&
-      (Number.isNaN(paidSum) || Math.abs(paidSum - expectedSum) < 0.01);
-
-    await db
-      .updateTable('order')
-      .set({ payment_status: success ? 'paid' : 'failed' })
-      .where('id', '=', orderId)
-      .execute();
-
     return c.text('OK');
+  } catch (error) {
+    console.error(error);
+    return c.text('Error', 500);
+  }
+});
+
+/**
+ * LiqPay redirects the customer here with an HTTP POST after payment
+ * (posting to the SPA route directly would 405 on static hosting).
+ * Verifies the payload and 302-redirects into the SPA result pages.
+ */
+app.post('/api/payment/result', async (c) => {
+  try {
+    const privateKey = process.env['LIQPAY_PRIVATE_KEY'];
+    const { data, signature } = await readLiqpayForm(c);
+
+    if (!data || !signature) {
+      // No signed payload (e.g. abandoned payment): let the SPA poll
+      // the server-verified status instead.
+      const orderId = first(
+        c.req.query('orderId') as string | string[] | undefined
+      );
+      const target = orderId
+        ? `/payment/result?orderId=${encodeURIComponent(orderId)}`
+        : '/payment/result';
+      return c.redirect(target, 302);
+    }
+
+    if (!privateKey || !verifyLiqpayCallback(privateKey, data, signature)) {
+      return c.text('Bad signature', 400);
+    }
+
+    const payload = decodeLiqpayData<LiqpayCallbackPayload>(data);
+    const orderId = await applyLiqpayResult(payload);
+    if (orderId === null) {
+      return c.text('Order not found', 404);
+    }
+
+    if (isLiqpaySuccessStatus(payload.status)) {
+      return c.redirect('/payment/success', 302);
+    }
+    return c.redirect('/payment/failed', 302);
   } catch (error) {
     console.error(error);
     return c.text('Error', 500);
