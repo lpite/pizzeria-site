@@ -1,0 +1,400 @@
+import { Hono } from 'hono';
+import type { VercelRequest, VercelResponse } from '@vercel/node';
+import zod from 'zod';
+
+import { db } from '../lib/db.js';
+import { auth } from '../lib/auth.js';
+import { isAdminPasswordValid } from '../lib/admin.js';
+import { handleFetch } from '../lib/hono-node.js';
+import { ORDER_STATUSES } from '../db/db.js';
+
+function first(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function unauthorized(password: string | undefined): boolean {
+  return !isAdminPasswordValid(password);
+}
+
+const ORDER_BY_COLUMNS = ['categoryId', 'price', 'name'] as const;
+
+const app = new Hono({ strict: false });
+
+app.get('/api/pizza', async (c) => {
+  try {
+    const categoryId = first(c.req.query('categoryId') as string | string[] | undefined);
+    const sortById = first(c.req.query('sortById') as string | string[] | undefined);
+
+    const sortIndex = parseInt(sortById ?? '0', 10);
+    const orderColumn =
+      ORDER_BY_COLUMNS[Number.isNaN(sortIndex) ? 0 : sortIndex] ??
+      'categoryId';
+
+    let query = db
+      .selectFrom('pizza')
+      .selectAll()
+      .orderBy(orderColumn);
+
+    if (categoryId && categoryId !== '0') {
+      query = query.where('categoryId', '=', parseInt(categoryId, 10));
+    }
+
+    const pizzas = await query.execute();
+    return c.json(
+      pizzas.map((pizza) => ({ ...pizza, price: Number(pizza.price) }))
+    );
+  } catch (error) {
+    console.error(error);
+    return c.json([], 500);
+  }
+});
+
+app.get('/api/city', async (c) => {
+  try {
+    const cities = await db
+      .selectFrom('city')
+      .leftJoin('pizzeria', 'pizzeria.city_id', 'city.id')
+      .select(['city.name', 'city.id'])
+      .select(({ fn }) =>
+        fn.count<number>('pizzeria.id').as('pizzerias_quantity')
+      )
+      .where('hidden', '!=', true)
+      .orderBy('pizzerias_quantity')
+      .groupBy(['city.name', 'city.id'])
+      .execute();
+
+    const bigCities = await db
+      .selectFrom('city')
+      .leftJoin('pizzeria', 'pizzeria.city_id', 'city.id')
+      .select(['city.name', 'city.id'])
+      .select(({ fn }) => fn.count('pizzeria.city_id').as('pizzerias_quantity'))
+      .where('hidden', '!=', true)
+      .orderBy('pizzerias_quantity', 'desc')
+      .groupBy(['city.name', 'city.id'])
+      .limit(2)
+      .execute();
+
+    return c.json({ big_cities: bigCities, cities });
+  } catch (error) {
+    console.error(error);
+    return c.json({ big_cities: [], cities: [] }, 500);
+  }
+});
+
+app.get('/api/pizzerias-number', async (c) => {
+  try {
+    const { pizzeriasNumber } = await db
+      .selectFrom('pizzeria')
+      .select(({ fn }) => fn.count('id').as('pizzeriasNumber'))
+      .executeTakeFirstOrThrow();
+
+    return c.json({ pizzeriasNumber: parseInt(pizzeriasNumber.toString(), 10) });
+  } catch (error) {
+    console.error(error);
+    return c.json({ pizzeriasNumber: 0 });
+  }
+});
+
+const pizzeriaQueryValidator = zod.object({
+  cityId: zod
+    .string()
+    .nonempty()
+    .transform((value) => parseInt(value, 10)),
+});
+
+app.get('/api/pizzeria', async (c) => {
+  try {
+    const { cityId } = pizzeriaQueryValidator.parse({
+      cityId: first(c.req.query('cityId') as string | string[] | undefined),
+    });
+
+    const pizzerias = await db
+      .selectFrom('pizzeria')
+      .selectAll()
+      .where('city_id', '=', cityId)
+      .execute();
+
+    return c.json(pizzerias);
+  } catch (error) {
+    console.error(error);
+    return c.json([]);
+  }
+});
+
+const promocodeQueryValidator = zod.object({
+  promocode: zod.string().nonempty(),
+});
+
+app.get('/api/promocode', async (c) => {
+  try {
+    const { promocode } = promocodeQueryValidator.parse({
+      promocode: first(c.req.query('promocode') as string | string[] | undefined),
+    });
+
+    const obj = await db
+      .selectFrom('promo_code')
+      .selectAll()
+      .where('promo_code.text', '=', promocode)
+      .executeTakeFirst();
+
+    if (obj?.uses_left) {
+      return c.json({ valid: true, percentage: obj.discount_percent });
+    }
+    return c.json({ valid: false, percentage: 0 });
+  } catch (error) {
+    console.error(error);
+    return c.json({ valid: false, percentage: 0 }, 500);
+  }
+});
+
+const subscribeBodyValidator = zod.object({
+  name: zod.string().regex(/[А-Яа-яЇїЄє ]/g),
+  phoneNumber: zod.string().regex(/\+380\d{3}\d{2}\d{2}\d{2}/gi),
+  text: zod.string().min(1),
+});
+
+app.post('/api/subscribe', async (c) => {
+  try {
+    const body = subscribeBodyValidator.parse(await c.req.json());
+
+    await db
+      .insertInto('feedback')
+      .values({
+        name: body.name,
+        phoneNumber: body.phoneNumber,
+        text: body.text,
+      })
+      .executeTakeFirstOrThrow();
+
+    return c.json({ success: true });
+  } catch (error) {
+    console.error(error);
+    return c.json({ success: false }, 500);
+  }
+});
+
+const orderBodyValidator = zod.object({
+  customer: zod.object({
+    name: zod.string().nonempty(),
+    phoneNumber: zod.string().regex(/\+380\d{3}\d{2}\d{2}\d{2}/gi),
+  }),
+  paymentMethod: zod.string(),
+  pizzas: zod.array(
+    zod.object({
+      id: zod.number(),
+      quantity: zod.number(),
+    })
+  ),
+  promocode: zod.string(),
+});
+
+app.post('/api/order', async (c) => {
+  try {
+    const { customer, paymentMethod, pizzas, promocode } =
+      orderBodyValidator.parse(await c.req.json());
+
+    const session = await auth.api.getSession({
+      headers: c.req.raw.headers,
+    });
+
+    const pizzaRows = await Promise.all(
+      pizzas.map((orderPizza) =>
+        db
+          .selectFrom('pizza')
+          .selectAll()
+          .where('id', '=', orderPizza.id)
+          .executeTakeFirstOrThrow()
+      )
+    );
+
+    let orderSum = 0;
+    const orderPizzas: {
+      pizza: (typeof pizzaRows)[number];
+      quantity: number;
+    }[] = pizzas.map((orderPizza, index) => {
+      const pizza = pizzaRows[index];
+      orderSum += orderPizza.quantity * Number(pizza.price);
+      return { pizza, quantity: orderPizza.quantity };
+    });
+
+    const promo = await db
+      .selectFrom('promo_code')
+      .selectAll()
+      .where('text', '=', promocode)
+      .where('uses_left', '>', 0)
+      .executeTakeFirst();
+
+    orderSum = orderSum - (orderSum * (promo?.discount_percent || 0)) / 100;
+
+    const order = await db
+      .insertInto('order')
+      .returning('id')
+      .values({
+        customer_name: customer.name,
+        customer_phonenumber: customer.phoneNumber,
+        sum: orderSum,
+        payment_method: paymentMethod,
+        status: 'new',
+        userId: session?.user?.id ?? null,
+      })
+      .executeTakeFirstOrThrow();
+
+    await Promise.all(
+      orderPizzas.map(({ pizza, quantity }) =>
+        db
+          .insertInto('order_pizza')
+          .values({
+            order_id: order.id,
+            pizza_id: pizza.id,
+            name: pizza.name,
+            price: Number(pizza.price),
+            quantity,
+          })
+          .executeTakeFirstOrThrow()
+      )
+    );
+
+    if (promo?.id && (promo?.uses_left || 0) > 0) {
+      await db
+        .updateTable('promo_code')
+        .where('id', '=', promo.id)
+        .set({
+          uses_left: (promo?.uses_left || 0) - 1,
+        })
+        .executeTakeFirstOrThrow();
+    }
+
+    return c.json({ success: true });
+  } catch (error) {
+    console.error(error);
+    return c.json({ success: false }, 500);
+  }
+});
+
+app.get('/api/orders', async (c) => {
+  try {
+    const session = await auth.api.getSession({
+      headers: c.req.raw.headers,
+    });
+
+    if (!session?.user?.id) {
+      return c.json([], 401);
+    }
+
+    const orders = await db
+      .selectFrom('order')
+      .selectAll()
+      .where('userId', '=', session.user.id)
+      .orderBy('id', 'desc')
+      .execute();
+
+    const result = await Promise.all(
+      orders.map(async (order) => {
+        const pizzas = await db
+          .selectFrom('order_pizza')
+          .selectAll()
+          .where('order_id', '=', order.id)
+          .execute();
+        return {
+          id: order.id,
+          sum: Number(order.sum),
+          paymentMethod: order.payment_method,
+          status: order.status,
+          createdAt: order.created_at,
+          pizzas: pizzas.map((pizza) => ({
+            ...pizza,
+            price: Number(pizza.price),
+          })),
+        };
+      })
+    );
+
+    return c.json(result);
+  } catch (error) {
+    console.error(error);
+    return c.json([], 500);
+  }
+});
+
+app.all('/api/auth/*', (c) => auth.handler(c.req.raw));
+
+app.get('/api/admin/orders', async (c) => {
+  if (unauthorized(c.req.header('x-admin-password'))) {
+    return c.json({ error: 'Forbidden' }, 403);
+  }
+
+  try {
+    const orders = await db
+      .selectFrom('order')
+      .selectAll()
+      .orderBy('id', 'desc')
+      .execute();
+
+    const result = await Promise.all(
+      orders.map(async (order) => {
+        const pizzas = await db
+          .selectFrom('order_pizza')
+          .selectAll()
+          .where('order_id', '=', order.id)
+          .execute();
+        return {
+          id: order.id,
+          customerName: order.customer_name,
+          customerPhone: order.customer_phonenumber,
+          sum: Number(order.sum),
+          paymentMethod: order.payment_method,
+          status: order.status,
+          userId: order.userId,
+          createdAt: order.created_at,
+          pizzas: pizzas.map((pizza) => ({
+            ...pizza,
+            price: Number(pizza.price),
+          })),
+        };
+      })
+    );
+
+    return c.json(result);
+  } catch (error) {
+    console.error(error);
+    return c.json({ error: 'Failed to load orders' }, 500);
+  }
+});
+
+const updateOrderBodyValidator = zod.object({
+  id: zod.number().int().positive(),
+  status: zod.enum(ORDER_STATUSES),
+});
+
+app.patch('/api/admin/update-order', async (c) => {
+  if (unauthorized(c.req.header('x-admin-password'))) {
+    return c.json({ error: 'Forbidden' }, 403);
+  }
+
+  try {
+    const { id, status } = updateOrderBodyValidator.parse(await c.req.json());
+
+    const updated = await db
+      .updateTable('order')
+      .set({ status })
+      .where('id', '=', id)
+      .returning(['id', 'status'])
+      .executeTakeFirst();
+
+    if (!updated) {
+      return c.json({ error: 'Order not found' }, 404);
+    }
+
+    return c.json({ id: updated.id, status: updated.status });
+  } catch (error) {
+    console.error(error);
+    return c.json({ error: 'Invalid request' }, 400);
+  }
+});
+
+export default function handler(
+  request: VercelRequest,
+  response: VercelResponse
+): Promise<void> {
+  return handleFetch((req) => app.fetch(req), request, response);
+}

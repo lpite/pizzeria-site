@@ -25,6 +25,7 @@
     "@ngrx/store": "^22.0.1",
     "@ngrx/store-devtools": "^22.0.1",
     "better-auth": "^1.7.25",
+    "hono": "4",
     "kysely": "^0.29.9",
     "pg": "^8.23.1",
     "rxjs": "~7.8.2",
