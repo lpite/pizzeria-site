@@ -18,8 +18,14 @@
 
 .admin-top {
   display: flex;
+  align-items: center;
   gap: 12px;
   margin-bottom: 16px;
+}
+
+.admin-user {
+  margin-right: auto;
+  font-weight: 600;
 }
 
 .admin-error {

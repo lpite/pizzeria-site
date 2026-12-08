@@ -5,6 +5,7 @@ import {
 } from '@angular/common/http/testing';
 import { FormsModule } from '@angular/forms';
 import { AdminPageComponent } from './admin-page.component';
+import { AuthService } from '../auth/auth.service';
 import type { AdminOrder } from '../types/order';
 
 const mockOrder: AdminOrder = {
@@ -23,64 +24,83 @@ describe('AdminPageComponent', () => {
   let component: AdminPageComponent;
   let fixture: ComponentFixture<AdminPageComponent>;
   let httpMock: HttpTestingController;
+  let getSessionUser: jasmine.Spy;
 
   beforeEach(() => {
-    sessionStorage.clear();
+    getSessionUser = jasmine.createSpy('getSessionUser');
     TestBed.configureTestingModule({
       imports: [HttpClientTestingModule, FormsModule],
       declarations: [AdminPageComponent],
+      providers: [{ provide: AuthService, useValue: { getSessionUser } }],
     });
     fixture = TestBed.createComponent(AdminPageComponent);
     component = fixture.componentInstance;
     httpMock = TestBed.inject(HttpTestingController);
-    fixture.detectChanges();
   });
 
   afterEach(() => {
     httpMock.verify();
-    sessionStorage.clear();
   });
 
-  it('creates and shows the password gate when not authorized', () => {
+  it('creates and shows the Google login gate when not signed in', async () => {
+    getSessionUser.and.resolveTo(null);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
     expect(component).toBeTruthy();
     expect(component.authorized).toBe(false);
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.admin-login')).toBeTruthy();
+    expect(compiled.textContent).toContain('Google');
   });
 
-  it('loads orders after login and sends the password header', () => {
-    component.password = 'secret';
-    component.login();
+  it('loads orders for a signed-in non-anonymous user', async () => {
+    getSessionUser.and.resolveTo({
+      id: 'admin-1',
+      email: 'boss@example.com',
+      isAnonymous: false,
+    });
+    fixture.detectChanges();
+    await fixture.whenStable();
 
     const req = httpMock.expectOne('/api/admin/orders/');
-    expect(req.request.headers.get('x-admin-password')).toBe('secret');
     req.flush([mockOrder]);
 
     expect(component.orders.length).toBe(1);
     expect(component.authorized).toBe(true);
   });
 
-  it('shows the gate again on 403', () => {
-    component.password = 'wrong';
-    component.login();
+  it('shows the gate again on 403', async () => {
+    getSessionUser.and.resolveTo({
+      id: 'user-1',
+      email: 'stranger@example.com',
+      isAnonymous: false,
+    });
+    fixture.detectChanges();
+    await fixture.whenStable();
 
     const req = httpMock.expectOne('/api/admin/orders/');
     req.flush({ error: 'Forbidden' }, { status: 403, statusText: 'Forbidden' });
 
     expect(component.authorized).toBe(false);
-    expect(component.error).toContain('пароль');
+    expect(component.error).toContain('Google');
   });
 
-  it('updates an order status and rolls back on error', () => {
-    component.password = 'secret';
-    component.login();
+  it('updates an order status and rolls back on error', async () => {
+    getSessionUser.and.resolveTo({
+      id: 'admin-1',
+      email: 'boss@example.com',
+      isAnonymous: false,
+    });
+    fixture.detectChanges();
+    await fixture.whenStable();
     httpMock.expectOne('/api/admin/orders/').flush([mockOrder]);
     expect(component.orders[0].status).toBe('new');
 
     component.setStatus(component.orders[0], 'preparing');
     const req = httpMock.expectOne('/api/admin/update-order/');
     expect(req.request.method).toBe('PATCH');
-    expect(req.request.headers.get('x-admin-password')).toBe('secret');
+    expect(req.request.body).toEqual({ id: 1, status: 'preparing' });
     req.flush({ id: 1, status: 'preparing' });
     expect(component.orders[0].status).toBe('preparing');
 

@@ -2,17 +2,10 @@
   <h2>Адмін-панель</h2>
 
   <div *ngIf="authorized === false && !isLoading" class="admin-login">
-    <p>Введіть пароль адміністратора, щоб переглянути замовлення.</p>
+    <p>Увійдіть через Google-акаунт адміністратора, щоб переглянути замовлення.</p>
     <div class="admin-login__row">
-      <input
-        type="password"
-        [(ngModel)]="password"
-        (keyup.enter)="login()"
-        placeholder="Пароль"
-        class="input"
-      />
-      <button (click)="login()" class="button button--black">
-        <span>Увійти</span>
+      <button (click)="signInWithGoogle()" class="button button--black">
+        <span>Увійти через Google</span>
       </button>
     </div>
     <p *ngIf="error" class="admin-error">{{ error }}</p>
@@ -20,10 +13,11 @@
 
   <div *ngIf="authorized === true">
     <div class="admin-top">
+      <span *ngIf="userEmail" class="admin-user">{{ userEmail }}</span>
       <button (click)="loadOrders()" class="button button--outline">
         <span>Оновити</span>
       </button>
-      <button (click)="logout()" class="button button--outline">
+      <button (click)="signOut()" class="button button--outline">
         <span>Вийти</span>
       </button>
     </div>

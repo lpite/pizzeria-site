@@ -58,3 +58,32 @@ describe('AuthService (anonymous session bootstrap)', () => {
     expect(anonymous).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('AuthService (getSessionUser)', () => {
+  let service: AuthService;
+
+  beforeEach(() => {
+    service = new AuthService();
+    const seams = service as unknown as {
+      fetchSession: () => Promise<unknown>;
+    };
+    spyOn(seams, 'fetchSession').and.resolveTo({ data: null });
+  });
+
+  it('returns the session user when signed in', async () => {
+    const seams = service as unknown as {
+      fetchSession: () => Promise<unknown>;
+    };
+    (seams.fetchSession as jasmine.Spy).and.resolveTo({
+      data: { user: { id: 'u-1', email: 'a@b.c', isAnonymous: false } },
+    });
+
+    await expectAsync(service.getSessionUser()).toBeResolvedTo(
+      jasmine.objectContaining({ id: 'u-1', email: 'a@b.c' }) as never
+    );
+  });
+
+  it('returns null when there is no session', async () => {
+    await expectAsync(service.getSessionUser()).toBeResolvedTo(null as never);
+  });
+});

@@ -4,16 +4,12 @@ import zod from 'zod';
 
 import { db } from '../lib/db.js';
 import { auth } from '../lib/auth.js';
-import { isAdminPasswordValid } from '../lib/admin.js';
+import { isAdminEmail } from '../lib/admin.js';
 import { handleFetch } from '../lib/hono-node.js';
 import { ORDER_STATUSES } from '../db/db.js';
 
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
-}
-
-function unauthorized(password: string | undefined): boolean {
-  return !isAdminPasswordValid(password);
 }
 
 const ORDER_BY_COLUMNS = ['categoryId', 'price', 'name'] as const;
@@ -318,8 +314,17 @@ app.get('/api/orders', async (c) => {
 
 app.all('/api/auth/*', (c) => auth.handler(c.req.raw));
 
+async function isAdminRequest(c: {
+  req: { raw: Request };
+}): Promise<boolean> {
+  const session = await auth.api.getSession({
+    headers: c.req.raw.headers,
+  });
+  return !!session?.user && isAdminEmail(session.user.email);
+}
+
 app.get('/api/admin/orders', async (c) => {
-  if (unauthorized(c.req.header('x-admin-password'))) {
+  if (!(await isAdminRequest(c))) {
     return c.json({ error: 'Forbidden' }, 403);
   }
 
@@ -367,7 +372,7 @@ const updateOrderBodyValidator = zod.object({
 });
 
 app.patch('/api/admin/update-order', async (c) => {
-  if (unauthorized(c.req.header('x-admin-password'))) {
+  if (!(await isAdminRequest(c))) {
     return c.json({ error: 'Forbidden' }, 403);
   }
 

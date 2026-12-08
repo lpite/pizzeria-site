@@ -1,6 +1,13 @@
 import { Injectable } from '@angular/core';
 import { authClient } from './auth.client';
 
+export interface SessionUser {
+  id: string;
+  email?: string | null;
+  name?: string | null;
+  isAnonymous?: boolean | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private sessionPromise?: Promise<void>;
@@ -13,6 +20,12 @@ export class AuthService {
       });
     }
     return this.sessionPromise;
+  }
+
+  async getSessionUser(): Promise<SessionUser | null> {
+    const session = await this.fetchSession();
+    const user = session?.data?.user as SessionUser | undefined;
+    return user ?? null;
   }
 
   private async initSession(): Promise<void> {
