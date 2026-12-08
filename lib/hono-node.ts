@@ -35,6 +35,7 @@ export async function handleFetch(
   }
 
   const hasBody = nodeReq.method !== 'GET' && nodeReq.method !== 'HEAD';
+  const contentType = nodeReq.headers['content-type'] ?? '';
   let bodyInit: BodyInit | undefined;
   let useDuplex = false;
   if (hasBody) {
@@ -46,6 +47,17 @@ export async function handleFetch(
         bodyInit = parsed;
       } else if (Buffer.isBuffer(parsed)) {
         bodyInit = new Uint8Array(parsed);
+      } else if (
+        typeof parsed === 'object' &&
+        contentType.includes('application/x-www-form-urlencoded')
+      ) {
+        // LiqPay callbacks arrive as urlencoded forms; Vercel pre-parses
+        // them into objects, so re-encode to keep Hono's parseBody working.
+        bodyInit = new URLSearchParams(
+          Object.entries(parsed as Record<string, unknown>).map(
+            ([key, value]) => [key, String(value)]
+          )
+        ).toString();
       } else {
         bodyInit = JSON.stringify(parsed);
       }

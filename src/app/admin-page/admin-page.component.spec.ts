@@ -20,6 +20,7 @@ const mockOrder: AdminOrder = {
   customerPhone: '+380991112233',
   sum: 378,
   paymentMethod: 'cash',
+  paymentStatus: 'unpaid',
   status: 'new',
   userId: 'user-1',
   createdAt: '2026-12-07T15:05:45.524Z',

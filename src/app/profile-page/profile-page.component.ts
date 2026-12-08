@@ -1,7 +1,13 @@
 import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { AuthService } from '../auth/auth.service';
-import { ORDER_STATUS_LABELS, type Order } from '../types/order';
+import { PaymentService } from '../payment/payment.service';
+import {
+  ORDER_PAYMENT_STATUS_LABELS,
+  ORDER_STATUS_LABELS,
+  type CreateOrderResponse,
+  type Order,
+} from '../types/order';
 
 @Component({
   standalone: false,
@@ -13,11 +19,14 @@ export class ProfilePageComponent implements OnInit, OnDestroy {
   orders: Order[] = [];
   isLoading = true;
   hasError = false;
+  payingOrderId: number | null = null;
   statusLabels = ORDER_STATUS_LABELS;
+  paymentStatusLabels = ORDER_PAYMENT_STATUS_LABELS;
 
   constructor(
     private http: HttpClient,
     private authService: AuthService,
+    private paymentService: PaymentService,
     private cdr: ChangeDetectorRef
   ) {}
 
@@ -83,5 +92,39 @@ export class ProfilePageComponent implements OnInit, OnDestroy {
         this.cdr.markForCheck();
       },
     });
+  }
+
+  canPay(order: Order): boolean {
+    return order.paymentMethod === 'credit' && order.paymentStatus !== 'paid';
+  }
+
+  payForOrder(order: Order): void {
+    if (this.payingOrderId !== null) {
+      return;
+    }
+    this.payingOrderId = order.id;
+    this.cdr.markForCheck();
+    this.http
+      .post<CreateOrderResponse>(
+        '/api/order/pay',
+        { orderId: order.id },
+        { withCredentials: true }
+      )
+      .subscribe({
+        next: (response) => {
+          this.payingOrderId = null;
+          if (response.success && response.payment) {
+            this.paymentService.submitLiqpayForm(response.payment);
+            return;
+          }
+          alert('Не вдалося розпочати оплату. Спробуйте ще раз.');
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.payingOrderId = null;
+          alert('Не вдалося розпочати оплату. Спробуйте ще раз.');
+          this.cdr.markForCheck();
+        },
+      });
   }
 }

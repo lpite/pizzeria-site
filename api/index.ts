@@ -6,10 +6,56 @@ import { db } from '../lib/db.js';
 import { auth } from '../lib/auth.js';
 import { isAdminEmail } from '../lib/admin.js';
 import { handleFetch } from '../lib/hono-node.js';
+import {
+  buildLiqpayPayment,
+  decodeLiqpayData,
+  isLiqpaySuccessStatus,
+  verifyLiqpayCallback,
+} from '../lib/liqpay.js';
 import { ORDER_STATUSES } from '../db/db.js';
 
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
+}
+
+function appBaseUrl(c: { req: { header: (name: string) => string | undefined } }): string {
+  return (
+    c.req.header('origin') ??
+    process.env['APP_URL'] ??
+    'http://localhost:3000'
+  );
+}
+
+interface LiqpayPayment {
+  data: string;
+  signature: string;
+  checkoutUrl: string;
+  orderId: number;
+}
+
+/** Builds a LiqPay checkout payload for an order, or null when keys are missing. */
+function buildPaymentForOrder(
+  c: { req: { header: (name: string) => string | undefined } },
+  orderId: number,
+  sum: number
+): LiqpayPayment | null {
+  const publicKey = process.env['LIQPAY_PUBLIC_KEY'];
+  const privateKey = process.env['LIQPAY_PRIVATE_KEY'];
+  if (!publicKey || !privateKey) {
+    return null;
+  }
+  const baseUrl = appBaseUrl(c);
+  const payment = buildLiqpayPayment({
+    publicKey,
+    privateKey,
+    amount: Math.round(Number(sum) * 100) / 100,
+    description: `Замовлення #${orderId} Like Pizza`,
+    orderId: String(orderId),
+    resultUrl: `${baseUrl}/payment/result?orderId=${orderId}`,
+    serverUrl: `${baseUrl}/api/payment/callback`,
+    sandbox: process.env['LIQPAY_SANDBOX'] === '1',
+  });
+  return { ...payment, orderId };
 }
 
 const ORDER_BY_COLUMNS = ['categoryId', 'price', 'name'] as const;
@@ -260,6 +306,17 @@ app.post('/api/order', async (c) => {
         .executeTakeFirstOrThrow();
     }
 
+    if (paymentMethod === 'credit') {
+      const payment = buildPaymentForOrder(c, order.id, orderSum);
+      if (!payment) {
+        return c.json(
+          { success: false, error: 'Online payment is not configured' },
+          500
+        );
+      }
+      return c.json({ success: true, payment });
+    }
+
     return c.json({ success: true });
   } catch (error) {
     console.error(error);
@@ -295,6 +352,7 @@ app.get('/api/orders', async (c) => {
           id: order.id,
           sum: Number(order.sum),
           paymentMethod: order.payment_method,
+          paymentStatus: order.payment_status,
           status: order.status,
           createdAt: order.created_at,
           pizzas: pizzas.map((pizza) => ({
@@ -309,6 +367,142 @@ app.get('/api/orders', async (c) => {
   } catch (error) {
     console.error(error);
     return c.json([], 500);
+  }
+});
+
+const orderIdQueryValidator = zod.object({
+  orderId: zod.coerce.number().int().positive(),
+});
+
+app.get('/api/order-status', async (c) => {
+  try {
+    const session = await auth.api.getSession({
+      headers: c.req.raw.headers,
+    });
+    if (!session?.user?.id) {
+      return c.json({ error: 'Unauthorized' }, 401);
+    }
+
+    const { orderId } = orderIdQueryValidator.parse({
+      orderId: first(c.req.query('orderId') as string | string[] | undefined),
+    });
+
+    const order = await db
+      .selectFrom('order')
+      .selectAll()
+      .where('id', '=', orderId)
+      .where('userId', '=', session.user.id)
+      .executeTakeFirst();
+
+    if (!order) {
+      return c.json({ error: 'Order not found' }, 404);
+    }
+
+    return c.json({
+      id: order.id,
+      status: order.status,
+      paymentStatus: order.payment_status,
+      sum: Number(order.sum),
+    });
+  } catch (error) {
+    console.error(error);
+    return c.json({ error: 'Invalid request' }, 400);
+  }
+});
+
+const repayBodyValidator = zod.object({
+  orderId: zod.coerce.number().int().positive(),
+});
+
+app.post('/api/order/pay', async (c) => {
+  try {
+    const session = await auth.api.getSession({
+      headers: c.req.raw.headers,
+    });
+    if (!session?.user?.id) {
+      return c.json({ success: false, error: 'Unauthorized' }, 401);
+    }
+
+    const { orderId } = repayBodyValidator.parse(await c.req.json());
+
+    const order = await db
+      .selectFrom('order')
+      .selectAll()
+      .where('id', '=', orderId)
+      .where('userId', '=', session.user.id)
+      .executeTakeFirst();
+
+    if (!order) {
+      return c.json({ success: false, error: 'Order not found' }, 404);
+    }
+    if (order.payment_method !== 'credit') {
+      return c.json({ success: false, error: 'Order is not payable online' }, 400);
+    }
+    if (order.payment_status === 'paid') {
+      return c.json({ success: false, error: 'Order is already paid' }, 400);
+    }
+
+    const payment = buildPaymentForOrder(c, order.id, Number(order.sum));
+    if (!payment) {
+      return c.json({ success: false, error: 'Online payment is not configured' }, 500);
+    }
+    return c.json({ success: true, payment });
+  } catch (error) {
+    console.error(error);
+    return c.json({ success: false, error: 'Invalid request' }, 400);
+  }
+});
+
+app.post('/api/payment/callback', async (c) => {
+  try {
+    const privateKey = process.env['LIQPAY_PRIVATE_KEY'];
+    if (!privateKey) {
+      return c.text('Payment is not configured', 500);
+    }
+
+    const form = await c.req.parseBody();
+    const data = typeof form['data'] === 'string' ? form['data'] : '';
+    const signature = typeof form['signature'] === 'string' ? form['signature'] : '';
+
+    if (!verifyLiqpayCallback(privateKey, data, signature)) {
+      return c.text('Bad signature', 400);
+    }
+
+    const payload = decodeLiqpayData<{
+      order_id?: string | number;
+      status?: string;
+      amount?: number;
+    }>(data);
+    const orderId = parseInt(String(payload.order_id ?? ''), 10);
+    if (!Number.isInteger(orderId)) {
+      return c.text('Bad order', 400);
+    }
+
+    const order = await db
+      .selectFrom('order')
+      .selectAll()
+      .where('id', '=', orderId)
+      .executeTakeFirst();
+    if (!order) {
+      return c.text('Order not found', 404);
+    }
+
+    const expectedSum = Math.round(Number(order.sum) * 100) / 100;
+    const paidSum = Number(payload.amount ?? NaN);
+    const success =
+      isLiqpaySuccessStatus(payload.status) &&
+      (Number.isNaN(paidSum) || Math.abs(paidSum - expectedSum) < 0.01);
+
+    await db
+      .updateTable('order')
+      .set({ payment_status: success ? 'paid' : 'failed' })
+      .where('id', '=', orderId)
+      .execute();
+
+    return c.text('OK');
+  } catch (error) {
+    console.error(error);
+    return c.text('Error', 500);
   }
 });
 
@@ -348,6 +542,7 @@ app.get('/api/admin/orders', async (c) => {
           customerPhone: order.customer_phonenumber,
           sum: Number(order.sum),
           paymentMethod: order.payment_method,
+          paymentStatus: order.payment_status,
           status: order.status,
           userId: order.userId,
           createdAt: order.created_at,

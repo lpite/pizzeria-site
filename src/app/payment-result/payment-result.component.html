@@ -1,0 +1,11 @@
+<div class="container payment-result">
+  <h2>Перевіряємо статус оплати…</h2>
+  <p *ngIf="!timedOut">Зачекайте кілька секунд, ми підтверджуємо платіж.</p>
+  <p *ngIf="timedOut">
+    Підтвердження триває довше ніж зазвичай. Перевірити статус можна в
+    <a routerLink="/profile">профілі</a>.
+  </p>
+  <a *ngIf="timedOut" routerLink="/profile" class="button button--black">
+    <span>До профілю</span>
+  </a>
+</div>

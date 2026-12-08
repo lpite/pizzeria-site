@@ -10,6 +10,7 @@ import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { of } from 'rxjs';
 
 import { AuthService } from '../auth/auth.service';
+import { PaymentService } from '../payment/payment.service';
 import { PopUpService } from '../select-city-popup/select-city-popup.service';
 import { SelectOrderTypePopupService } from '../select-delivery-type-popup/select-delivery-type-popup.component.service';
 import { clearCart } from '../store/cart/cart.actions';
@@ -28,6 +29,7 @@ describe('CheckoutPageComponent (order creation flow)', () => {
   let router: Router;
   let navigateSpy: jasmine.Spy;
   let authServiceMock: jasmine.SpyObj<AuthService>;
+  let paymentServiceMock: jasmine.SpyObj<PaymentService>;
   let cityPopupMock: jasmine.SpyObj<PopUpService>;
   let orderTypePopupMock: jasmine.SpyObj<SelectOrderTypePopupService>;
 
@@ -62,6 +64,11 @@ describe('CheckoutPageComponent (order creation flow)', () => {
     ]);
     authServiceMock.ensureAnonymousSession.and.returnValue(Promise.resolve());
 
+    paymentServiceMock = jasmine.createSpyObj<PaymentService>(
+      'PaymentService',
+      ['submitLiqpayForm']
+    );
+
     cityPopupMock = jasmine.createSpyObj<PopUpService>('PopUpService', [
       'getSelectedCity',
     ]);
@@ -92,6 +99,7 @@ describe('CheckoutPageComponent (order creation flow)', () => {
           },
         }),
         { provide: AuthService, useValue: authServiceMock },
+        { provide: PaymentService, useValue: paymentServiceMock },
         { provide: PopUpService, useValue: cityPopupMock },
         {
           provide: SelectOrderTypePopupService,
@@ -282,6 +290,52 @@ describe('CheckoutPageComponent (order creation flow)', () => {
         tick();
 
         expect(store.dispatch).toHaveBeenCalledWith(clearCart());
+      });
+    }));
+
+    it('redirects to LiqPay instead of navigating home for card orders', fakeAsync(() => {
+      spyOn(window, 'alert');
+      fillValidCustomerForm();
+      const payment = {
+        data: 'ZGF0YQ==',
+        signature: 'c2lnbmF0dXJl',
+        checkoutUrl: 'https://www.liqpay.ua/api/3/checkout',
+        orderId: 42,
+      };
+
+      const promise = component.createOrder();
+      tick();
+      return promise.then(() => {
+        const req = httpMock.expectOne('/api/order/');
+        req.flush({ success: true, payment });
+        tick();
+
+        expect(paymentServiceMock.submitLiqpayForm).toHaveBeenCalledWith(
+          payment
+        );
+        expect(store.dispatch).toHaveBeenCalledWith(clearCart());
+        expect(window.alert).not.toHaveBeenCalled();
+        expect(navigateSpy).not.toHaveBeenCalled();
+      });
+    }));
+
+    it('alerts when the backend cannot create a payment', fakeAsync(() => {
+      spyOn(window, 'alert');
+      fillValidCustomerForm();
+
+      const promise = component.createOrder();
+      tick();
+      return promise.then(() => {
+        const req = httpMock.expectOne('/api/order/');
+        req.flush({ success: false, error: 'Online payment is not configured' });
+        tick();
+
+        expect(window.alert).toHaveBeenCalledWith(
+          'Не вдалося створити замовлення. Спробуйте ще раз.'
+        );
+        expect(paymentServiceMock.submitLiqpayForm).not.toHaveBeenCalled();
+        expect(store.dispatch).not.toHaveBeenCalledWith(clearCart());
+        expect(navigateSpy).not.toHaveBeenCalledWith(['/']);
       });
     }));
 

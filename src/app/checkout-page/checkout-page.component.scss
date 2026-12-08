@@ -74,8 +74,6 @@
   .card_form {
     display: flex;
     flex-direction: column;
-    height: 90px;
-    width: 300px;
     gap: 10px;
     overflow: hidden;
     transition: all 0.2s ease-in-out;
@@ -93,6 +91,12 @@
     border-radius: 8px;
     font-size: 16px;
     padding: 0 16px;
+  }
+  .card_form__hint {
+    font-size: 15px;
+    line-height: 1.5;
+    color: rgb(92, 99, 112);
+    margin: 0;
   }
   .form_row {
     display: flex;

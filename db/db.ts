@@ -10,6 +10,10 @@ export const ORDER_STATUSES = [
 
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
+export const ORDER_PAYMENT_STATUSES = ['unpaid', 'paid', 'failed'] as const;
+
+export type OrderPaymentStatus = (typeof ORDER_PAYMENT_STATUSES)[number];
+
 export interface OrderTable {
   id: Generated<number>;
   customer_name: string;
@@ -17,6 +21,7 @@ export interface OrderTable {
   payment_method: string;
   sum: number;
   status: OrderStatus;
+  payment_status?: OrderPaymentStatus;
   userId?: string | null;
   created_at?: Generated<Date>;
 }

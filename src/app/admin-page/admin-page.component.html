@@ -52,6 +52,7 @@
         {{ order.createdAt | date: 'medium' }}
       </p>
       <p>Сума: {{ order.sum }} ₴ · Спосіб оплати: {{ order.paymentMethod }}</p>
+      <p>Оплата: {{ paymentStatusLabels[order.paymentStatus] }}</p>
       <ul>
         <li *ngFor="let pizza of order.pizzas">
           {{ pizza.name }} × {{ pizza.quantity }} — {{ pizza.price }} ₴

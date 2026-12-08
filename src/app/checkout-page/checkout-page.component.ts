@@ -13,6 +13,8 @@ import { City, cityValidator } from '../types/City';
 import { PopUpService } from '../select-city-popup/select-city-popup.service';
 import { SelectOrderTypePopupService } from '../select-delivery-type-popup/select-delivery-type-popup.component.service';
 import { AuthService } from '../auth/auth.service';
+import { PaymentService } from '../payment/payment.service';
+import type { CreateOrderResponse } from '../types/order';
 
 @Component({
   standalone: false,
@@ -30,9 +32,6 @@ export class CheckoutPageComponent implements OnInit {
     ],
     promoCode: [''],
     paymentMethod: ['credit'],
-    cardNumber: [''],
-    cardExpDate: [''],
-    cardCVC: [''],
   });
   pizzas$: Observable<CartPizza[]> = this.store.select(selectPizzas);
   cartTotalPrice$: Observable<number> = this.store.select(selectTotalPrice);
@@ -49,7 +48,8 @@ export class CheckoutPageComponent implements OnInit {
     private router: Router,
     private selectCityPopupService: PopUpService,
     public selectOrderTypePopupService: SelectOrderTypePopupService,
-    private authService: AuthService
+    private authService: AuthService,
+    private paymentService: PaymentService
   ) {}
 
   showPopupSelectOrderType() {
@@ -89,11 +89,6 @@ export class CheckoutPageComponent implements OnInit {
   }
 
   async createOrder(): Promise<void> {
-    if (this.checkOutForm.value.paymentMethod === 'credit') {
-      const isCardNumberValid =
-        this.checkOutForm.value.cardNumber?.length === 23;
-      const isExpDateValid = this.checkOutForm.value.cardNumber?.length === 4;
-    }
     if (this.checkOutForm.valid) {
       // TODO
 
@@ -111,15 +106,22 @@ export class CheckoutPageComponent implements OnInit {
       });
       await this.authService.ensureAnonymousSession();
       this.http
-        .post<{ success: boolean }>('/api/order/', orderObject, {
+        .post<CreateOrderResponse>('/api/order/', orderObject, {
           withCredentials: true,
         })
-        .subscribe(({ success }) => {
-          if (success) {
-            alert('Замовлення створено успішно!');
-            this.store.dispatch(clearCart());
-            this.router.navigate(['/']);
+        .subscribe((response) => {
+          if (!response.success) {
+            alert('Не вдалося створити замовлення. Спробуйте ще раз.');
+            return;
           }
+          if (response.payment) {
+            this.store.dispatch(clearCart());
+            this.paymentService.submitLiqpayForm(response.payment);
+            return;
+          }
+          alert('Замовлення створено успішно!');
+          this.store.dispatch(clearCart());
+          this.router.navigate(['/']);
         });
     } else {
       alert('Заповніть форму!');

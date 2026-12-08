@@ -10,6 +10,9 @@ import { ContactPageComponent } from './contact-page/contact-page.component';
 import { OurTeamPageComponent } from './our-team-page/our-team-page.component';
 import { ProfilePageComponent } from './profile-page/profile-page.component';
 import { AdminPageComponent } from './admin-page/admin-page.component';
+import { PaymentResultComponent } from './payment-result/payment-result.component';
+import { PaymentSuccessComponent } from './payment-success/payment-success.component';
+import { PaymentFailedComponent } from './payment-failed/payment-failed.component';
 
 const routes: Routes = [
   { path: '', component: MainPageComponent },
@@ -40,6 +43,18 @@ const routes: Routes = [
   {
     path: 'admin',
     component: AdminPageComponent,
+  },
+  {
+    path: 'payment/result',
+    component: PaymentResultComponent,
+  },
+  {
+    path: 'payment/success',
+    component: PaymentSuccessComponent,
+  },
+  {
+    path: 'payment/failed',
+    component: PaymentFailedComponent,
   },
   { path: '**', redirectTo: '' },
 ];

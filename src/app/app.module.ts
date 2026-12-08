@@ -26,6 +26,9 @@ import { OurTeamPageComponent } from './our-team-page/our-team-page.component';
 import { CheckoutPageComponent } from './checkout-page/checkout-page.component';
 import { ProfilePageComponent } from './profile-page/profile-page.component';
 import { AdminPageComponent } from './admin-page/admin-page.component';
+import { PaymentResultComponent } from './payment-result/payment-result.component';
+import { PaymentSuccessComponent } from './payment-success/payment-success.component';
+import { PaymentFailedComponent } from './payment-failed/payment-failed.component';
 import { SelectCityPopupComponent } from './select-city-popup/select-city-popup.component';
 import { SelectDeliveryTypePopupComponent } from './select-delivery-type-popup/select-delivery-type-popup.component';
 
@@ -46,6 +49,9 @@ import { SelectDeliveryTypePopupComponent } from './select-delivery-type-popup/s
     CheckoutPageComponent,
     ProfilePageComponent,
     AdminPageComponent,
+    PaymentResultComponent,
+    PaymentSuccessComponent,
+    PaymentFailedComponent,
     SelectCityPopupComponent,
     SelectDeliveryTypePopupComponent,
   ],

@@ -28,11 +28,20 @@
     </div>
     <p>Сума: {{ order.sum }} ₴</p>
     <p>Спосіб оплати: {{ order.paymentMethod }}</p>
+    <p>Оплата: {{ paymentStatusLabels[order.paymentStatus] }}</p>
     <p>Дата: {{ order.createdAt | date: 'medium' }}</p>
     <ul>
       <li *ngFor="let pizza of order.pizzas">
         {{ pizza.name }} × {{ pizza.quantity }} — {{ pizza.price }} ₴
       </li>
     </ul>
+    <button
+      *ngIf="canPay(order)"
+      class="button button--black"
+      [disabled]="payingOrderId === order.id"
+      (click)="payForOrder(order)"
+    >
+      <span>{{ payingOrderId === order.id ? 'Зачекайте…' : 'Сплатити' }}</span>
+    </button>
   </div>
 </div>

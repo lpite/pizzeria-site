@@ -60,36 +60,11 @@
           />
           <span>Картою на сайті</span>
         </label>
-        <div
-          class="card_form"
-          [ngClass]="{
-            'card_form--hidden': checkOutForm.value.paymentMethod === 'cash'
-          }"
-        >
-          <input
-            type="text"
-            maxlength="23"
-            placeholder="Номер карти"
-            class="card_input"
-            formControlName="cardNumber"
-          />
-          <div class="form_row">
-            <input
-              type="text"
-              name=""
-              max="5"
-              placeholder="Строк дії"
-              class="card_input"
-              formControlName="cardExpDate"
-            />
-            <input
-              type="text"
-              placeholder="CVC"
-              maxlength="3"
-              class="card_input"
-              formControlName="cardCVC"
-            />
-          </div>
+        <div class="card_form" *ngIf="checkOutForm.value.paymentMethod === 'credit'">
+          <p class="card_form__hint">
+            Оплата відбудеться на захищеній сторінці LiqPay після оформлення
+            замовлення.
+          </p>
         </div>
         <label class="payment_method">
           <input

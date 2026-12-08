@@ -1,0 +1,12 @@
+.payment-result {
+  padding: 48px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.payment-result .button {
+  margin-top: 8px;
+}

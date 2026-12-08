@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { authClient } from '../auth/auth.client';
 import { AuthService } from '../auth/auth.service';
 import {
+  ORDER_PAYMENT_STATUS_LABELS,
   ORDER_STATUSES,
   ORDER_STATUS_LABELS,
   type AdminOrder,
@@ -35,6 +36,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
   notificationsEnabled: boolean | null = null;
   statuses = ORDER_STATUSES;
   statusLabels = ORDER_STATUS_LABELS;
+  paymentStatusLabels = ORDER_PAYMENT_STATUS_LABELS;
 
   private knownOrderIds = new Set<number>();
   private pollTimer: ReturnType<typeof setInterval> | null = null;

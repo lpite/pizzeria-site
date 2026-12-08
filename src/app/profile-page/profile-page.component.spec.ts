@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import {
   HttpClientTestingModule,
   HttpTestingController,
@@ -6,23 +6,37 @@ import {
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ProfilePageComponent } from './profile-page.component';
 import { AuthService } from '../auth/auth.service';
+import { PaymentService } from '../payment/payment.service';
 import type { Order } from '../types/order';
 
 const mockOrder: Order = {
   id: 1,
   sum: 378,
   paymentMethod: 'cash',
+  paymentStatus: 'unpaid',
   status: 'new',
   createdAt: '2026-12-07T15:05:45.524Z',
   pizzas: [],
+};
+
+const mockPayment = {
+  data: 'ZGF0YQ==',
+  signature: 'c2lnbmF0dXJl',
+  checkoutUrl: 'https://www.liqpay.ua/api/3/checkout',
+  orderId: 1,
 };
 
 describe('ProfilePageComponent', () => {
   let component: ProfilePageComponent;
   let fixture: ComponentFixture<ProfilePageComponent>;
   let httpMock: HttpTestingController;
+  let paymentServiceMock: jasmine.SpyObj<PaymentService>;
 
   beforeEach(() => {
+    paymentServiceMock = jasmine.createSpyObj<PaymentService>(
+      'PaymentService',
+      ['submitLiqpayForm']
+    );
     TestBed.configureTestingModule({
       imports: [HttpClientTestingModule],
       declarations: [ProfilePageComponent],
@@ -32,6 +46,7 @@ describe('ProfilePageComponent', () => {
           provide: AuthService,
           useValue: { ensureAnonymousSession: () => Promise.resolve() },
         },
+        { provide: PaymentService, useValue: paymentServiceMock },
       ],
     });
     fixture = TestBed.createComponent(ProfilePageComponent);
@@ -84,4 +99,44 @@ describe('ProfilePageComponent', () => {
     httpMock.expectOne('/api/orders/');
     httpMock.verify();
   });
+
+  it('offers payment only for unpaid card orders', () => {
+    expect(
+      component.canPay({ ...mockOrder, paymentMethod: 'credit' })
+    ).toBeTrue();
+    expect(
+      component.canPay({ ...mockOrder, paymentMethod: 'credit', paymentStatus: 'paid' })
+    ).toBeFalse();
+    expect(component.canPay(mockOrder)).toBeFalse();
+  });
+
+  it('requests a LiqPay payment and submits the form on success', fakeAsync(() => {
+    component.payForOrder({ ...mockOrder, paymentMethod: 'credit' });
+    tick();
+
+    const req = httpMock.expectOne('/api/order/pay');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ orderId: 1 });
+    req.flush({ success: true, payment: mockPayment });
+    tick();
+
+    expect(paymentServiceMock.submitLiqpayForm).toHaveBeenCalledWith(
+      mockPayment
+    );
+    expect(component.payingOrderId).toBeNull();
+  }));
+
+  it('alerts and does not redirect when payment creation fails', fakeAsync(() => {
+    spyOn(window, 'alert');
+    component.payForOrder({ ...mockOrder, paymentMethod: 'credit' });
+    tick();
+
+    const req = httpMock.expectOne('/api/order/pay');
+    req.flush({ success: false });
+    tick();
+
+    expect(window.alert).toHaveBeenCalled();
+    expect(paymentServiceMock.submitLiqpayForm).not.toHaveBeenCalled();
+    expect(component.payingOrderId).toBeNull();
+  }));
 });
