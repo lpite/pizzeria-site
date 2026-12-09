@@ -23,6 +23,27 @@
   margin-bottom: 16px;
 }
 
+.admin-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.edit-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+  font-size: 15px;
+}
+
+.edit-row--inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
 .admin-user {
   margin-right: auto;
   font-weight: 600;

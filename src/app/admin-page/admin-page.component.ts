@@ -9,6 +9,7 @@ import {
   type AdminOrder,
   type OrderStatus,
 } from '../types/order';
+import { PIZZA_CATEGORIES, type Pizza } from '../types/Pizza';
 
 const POLL_INTERVAL_MS = 10000;
 const TOAST_TTL_MS = 8000;
@@ -18,6 +19,15 @@ export interface NewOrderToast {
   customerName: string;
   sum: number;
   createdAt: string;
+}
+
+export interface PizzaDraft {
+  id: number | null;
+  name: string;
+  price: number | null;
+  imageUrl: string;
+  inFuture: boolean;
+  categoryId: number | null;
 }
 
 @Component({
@@ -37,6 +47,14 @@ export class AdminPageComponent implements OnInit, OnDestroy {
   statuses = ORDER_STATUSES;
   statusLabels = ORDER_STATUS_LABELS;
   paymentStatusLabels = ORDER_PAYMENT_STATUS_LABELS;
+  activeTab: 'orders' | 'pizzas' = 'orders';
+  pizzas: Pizza[] = [];
+  pizzasLoading = false;
+  pizzasLoaded = false;
+  pizzasError: string | null = null;
+  categories = PIZZA_CATEGORIES;
+  editingPizza: PizzaDraft | null = null;
+  pizzaError: string | null = null;
 
   private knownOrderIds = new Set<number>();
   private pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -299,5 +317,151 @@ export class AdminPageComponent implements OnInit, OnDestroy {
       void this.audioContext.close().catch(() => undefined);
       this.audioContext = null;
     }
+  }
+
+  selectTab(tab: 'orders' | 'pizzas'): void {
+    this.activeTab = tab;
+    if (tab === 'pizzas' && !this.pizzasLoaded && !this.pizzasLoading) {
+      this.loadPizzas();
+    }
+    this.cdr.markForCheck();
+  }
+  categoryName(id: number): string {
+    return this.categories.find((c) => c.id === id)?.name ?? '—';
+  }
+
+
+  loadPizzas(): void {
+    this.pizzasLoading = true;
+    this.pizzasError = null;
+    this.http.get<Pizza[]>('/api/admin/pizzas').subscribe({
+      next: (pizzas) => {
+        this.pizzas = pizzas;
+        this.pizzasLoading = false;
+        this.pizzasLoaded = true;
+        this.cdr.markForCheck();
+      },
+      error: (err) => {
+        this.pizzasLoading = false;
+        if (err?.status === 403) {
+          this.authorized = false;
+          this.stopPolling();
+          this.error = 'Доступ заборонено.';
+        } else {
+          this.pizzasError = 'Не вдалося завантажити піци.';
+        }
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  startCreate(): void {
+    this.pizzaError = null;
+    this.editingPizza = {
+      id: null,
+      name: '',
+      price: null,
+      imageUrl: '',
+      inFuture: false,
+      categoryId: null,
+    };
+    this.cdr.markForCheck();
+  }
+
+  startEdit(pizza: Pizza): void {
+    this.pizzaError = null;
+    this.editingPizza = {
+      id: pizza.id,
+      name: pizza.name,
+      price: pizza.price,
+      imageUrl: pizza.imageUrl,
+      inFuture: pizza.inFuture ?? false,
+      categoryId: pizza.categoryId,
+    };
+    this.cdr.markForCheck();
+  }
+
+  cancelEdit(): void {
+    this.editingPizza = null;
+    this.pizzaError = null;
+    this.cdr.markForCheck();
+  }
+
+  savePizza(): void {
+    const draft = this.editingPizza;
+    if (!draft) {
+      return;
+    }
+    const name = draft.name.trim();
+    const price = Number(draft.price);
+    if (!name || !(price > 0) || !draft.categoryId) {
+      this.pizzaError = 'Заповніть назву, ціну та категорію.';
+      this.cdr.markForCheck();
+      return;
+    }
+    const payload = {
+      name,
+      price,
+      imageUrl: draft.imageUrl.trim(),
+      inFuture: draft.inFuture,
+      categoryId: draft.categoryId,
+    };
+    if (draft.id == null) {
+      this.http.post<Pizza>('/api/admin/pizzas', payload).subscribe({
+        next: (created) => {
+          this.pizzas = [...this.pizzas, created];
+          this.editingPizza = null;
+          this.pizzaError = null;
+          this.cdr.markForCheck();
+        },
+        error: (err) => this.handlePizzaError(err),
+      });
+      return;
+    }
+    this.http
+      .patch<Pizza>(`/api/admin/pizzas/${draft.id}`, payload)
+      .subscribe({
+        next: (updated) => {
+          this.pizzas = this.pizzas.map((item) =>
+            item.id === updated.id ? updated : item
+          );
+          this.editingPizza = null;
+          this.pizzaError = null;
+          this.cdr.markForCheck();
+        },
+        error: (err) => this.handlePizzaError(err),
+      });
+  }
+
+  deletePizza(pizza: Pizza): void {
+    if (!confirm(`Видалити "${pizza.name}" з меню?`)) {
+      return;
+    }
+    this.http
+      .delete<{ id: number }>(`/api/admin/pizzas/${pizza.id}`)
+      .subscribe({
+        next: () => {
+          this.pizzas = this.pizzas.filter((item) => item.id !== pizza.id);
+          if (this.editingPizza?.id === pizza.id) {
+            this.editingPizza = null;
+          }
+          this.cdr.markForCheck();
+        },
+        error: (err) => this.handlePizzaError(err),
+      });
+  }
+
+  private handlePizzaError(err: unknown): void {
+    const status = (err as { status?: number })?.status;
+    if (status === 403) {
+      this.authorized = false;
+      this.stopPolling();
+      this.error = 'Доступ заборонено.';
+    } else if (status === 409) {
+      this.pizzaError = 'Цю піцу не можна видалити: вона є в замовленнях.';
+    } else {
+      this.pizzaError = 'Не вдалося зберегти. Перевірте введені дані.';
+    }
+    this.cdr.markForCheck();
   }
 }

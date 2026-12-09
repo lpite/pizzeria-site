@@ -29,6 +29,26 @@
       </button>
     </div>
 
+    <div class="admin-tabs">
+      <button
+        class="button"
+        [class.button--black]="activeTab === 'orders'"
+        [class.button--outline]="activeTab !== 'orders'"
+        (click)="selectTab('orders')"
+      >
+        <span>Замовлення</span>
+      </button>
+      <button
+        class="button"
+        [class.button--black]="activeTab === 'pizzas'"
+        [class.button--outline]="activeTab !== 'pizzas'"
+        (click)="selectTab('pizzas')"
+      >
+        <span>Піци</span>
+      </button>
+    </div>
+
+    <ng-container *ngIf="activeTab === 'orders'">
     <div class="toasts" aria-live="polite">
       <div *ngFor="let toast of toasts" class="toast" (click)="dismissToast(toast.id)">
         <strong>Нове замовлення #{{ toast.id }}</strong>
@@ -71,6 +91,82 @@
           </option>
         </select>
       </label>
+    </div>
+
+    </ng-container>
+
+    <div *ngIf="activeTab === 'pizzas'">
+      <div class="admin-top">
+        <button (click)="loadPizzas()" class="button button--outline">
+          <span>Оновити</span>
+        </button>
+        <button
+          *ngIf="!editingPizza"
+          (click)="startCreate()"
+          class="button button--black"
+        >
+          <span>Додати піцу</span>
+        </button>
+      </div>
+
+      <div *ngIf="editingPizza" class="order pizza-editor">
+        <h3>{{ editingPizza.id ? 'Редагувати піцу' : 'Нова піца' }}</h3>
+        <label class="edit-row">
+          <span>Назва</span>
+          <input class="input" [(ngModel)]="editingPizza.name" />
+        </label>
+        <label class="edit-row">
+          <span>Ціна, ₴</span>
+          <input class="input" type="number" min="1" [(ngModel)]="editingPizza.price" />
+        </label>
+        <label class="edit-row">
+          <span>Категорія</span>
+          <select class="input" [ngModel]="editingPizza.categoryId" (ngModelChange)="editingPizza.categoryId = $event">
+            <option [ngValue]="null" disabled>Оберіть категорію…</option>
+            <option *ngFor="let cat of categories" [ngValue]="cat.id">{{ cat.name }}</option>
+          </select>
+        </label>
+        <label class="edit-row edit-row--inline">
+          <input type="checkbox" [(ngModel)]="editingPizza.inFuture" />
+          <span>Незабаром у продажу</span>
+        </label>
+        <label class="edit-row">
+          <span>Зображення (назва файлу)</span>
+          <input class="input" [(ngModel)]="editingPizza.imageUrl" placeholder="margarita.jpg" />
+        </label>
+        <p *ngIf="pizzaError" class="admin-error">{{ pizzaError }}</p>
+        <div class="admin-top">
+          <button (click)="savePizza()" class="button button--black">
+            <span>Зберегти</span>
+          </button>
+          <button (click)="cancelEdit()" class="button button--outline">
+            <span>Скасувати</span>
+          </button>
+        </div>
+      </div>
+
+      <div *ngIf="pizzasLoading">Завантаження...</div>
+      <p *ngIf="pizzasError" class="admin-error">{{ pizzasError }}</p>
+      <p *ngIf="!pizzasLoading && !pizzas.length">Піц поки немає.</p>
+
+      <div *ngFor="let pizza of pizzas" class="order">
+        <div class="order__head">
+          <h3>{{ pizza.name }}</h3>
+          <span *ngIf="pizza.inFuture" class="status status--new">Незабаром</span>
+        </div>
+        <p>
+          Ціна: {{ pizza.price }} ₴ · Категорія:
+          {{ categoryName(pizza.categoryId) }}
+        </p>
+        <div class="admin-top">
+          <button (click)="startEdit(pizza)" class="button button--outline">
+            <span>Редагувати</span>
+          </button>
+          <button (click)="deletePizza(pizza)" class="button button--outline">
+            <span>Видалити</span>
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 </div>

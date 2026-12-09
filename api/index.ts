@@ -705,6 +705,161 @@ app.patch('/api/admin/update-order', async (c) => {
   }
 });
 
+function serializePizza(pizza: {
+  id: number;
+  name: string;
+  price: number | string;
+  imageUrl: string;
+  inFuture: boolean | null;
+  categoryId: number;
+}): {
+  id: number;
+  name: string;
+  price: number;
+  imageUrl: string;
+  inFuture: boolean;
+  categoryId: number;
+} {
+  return {
+    id: pizza.id,
+    name: pizza.name,
+    price: Number(pizza.price),
+    imageUrl: pizza.imageUrl,
+    inFuture: pizza.inFuture ?? false,
+    categoryId: pizza.categoryId,
+  };
+}
+
+const adminPizzaValidator = zod.object({
+  name: zod.string().trim().min(1),
+  price: zod.coerce.number().positive(),
+  imageUrl: zod.string().default(''),
+  inFuture: zod.boolean().default(false),
+  categoryId: zod.coerce.number().int().positive(),
+});
+
+const adminPizzaPatchValidator = zod
+  .object({
+    name: zod.string().trim().min(1).optional(),
+    price: zod.coerce.number().positive().optional(),
+    imageUrl: zod.string().optional(),
+    inFuture: zod.boolean().optional(),
+    categoryId: zod.number().int().positive().optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0, {
+    message: 'Nothing to update',
+  });
+
+function parsePizzaId(c: {
+  req: { param: (name: string) => string | undefined };
+}): number | null {
+  const id = parseInt(c.req.param('id') ?? '', 10);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+app.get('/api/admin/pizzas', async (c) => {
+  if (!(await isAdminRequest(c))) {
+    return c.json({ error: 'Forbidden' }, 403);
+  }
+
+  try {
+    const pizzas = await db
+      .selectFrom('pizza')
+      .selectAll()
+      .orderBy('id')
+      .execute();
+    return c.json(pizzas.map(serializePizza));
+  } catch (error) {
+    console.error(error);
+    return c.json({ error: 'Failed to load pizzas' }, 500);
+  }
+});
+
+app.post('/api/admin/pizzas', async (c) => {
+  if (!(await isAdminRequest(c))) {
+    return c.json({ error: 'Forbidden' }, 403);
+  }
+
+  try {
+    const body = adminPizzaValidator.parse(await c.req.json());
+    const created = await db
+      .insertInto('pizza')
+      .values({
+        name: body.name,
+        price: body.price,
+        imageUrl: body.imageUrl,
+        inFuture: body.inFuture,
+        categoryId: body.categoryId,
+      })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    return c.json(serializePizza(created), 201);
+  } catch (error) {
+    console.error(error);
+    return c.json({ error: 'Invalid pizza' }, 400);
+  }
+});
+
+app.patch('/api/admin/pizzas/:id', async (c) => {
+  if (!(await isAdminRequest(c))) {
+    return c.json({ error: 'Forbidden' }, 403);
+  }
+
+  try {
+    const id = parsePizzaId(c);
+    if (id === null) {
+      return c.json({ error: 'Invalid pizza id' }, 400);
+    }
+    const patch = adminPizzaPatchValidator.parse(await c.req.json());
+
+    const updated = await db
+      .updateTable('pizza')
+      .set({ ...patch })
+      .where('id', '=', id)
+      .returningAll()
+      .executeTakeFirst();
+
+    if (!updated) {
+      return c.json({ error: 'Pizza not found' }, 404);
+    }
+    return c.json(serializePizza(updated));
+  } catch (error) {
+    console.error(error);
+    return c.json({ error: 'Invalid request' }, 400);
+  }
+});
+
+app.delete('/api/admin/pizzas/:id', async (c) => {
+  if (!(await isAdminRequest(c))) {
+    return c.json({ error: 'Forbidden' }, 403);
+  }
+
+  try {
+    const id = parsePizzaId(c);
+    if (id === null) {
+      return c.json({ error: 'Invalid pizza id' }, 400);
+    }
+
+    const deleted = await db
+      .deleteFrom('pizza')
+      .where('id', '=', id)
+      .returning('id')
+      .executeTakeFirst();
+
+    if (!deleted) {
+      return c.json({ error: 'Pizza not found' }, 404);
+    }
+    return c.json({ id: deleted.id });
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    if (code === '23503') {
+      return c.json({ error: 'Pizza is used in existing orders' }, 409);
+    }
+    console.error(error);
+    return c.json({ error: 'Invalid request' }, 400);
+  }
+});
+
 export default function handler(
   request: VercelRequest,
   response: VercelResponse
