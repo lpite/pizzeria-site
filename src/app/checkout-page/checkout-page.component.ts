@@ -23,7 +23,6 @@ import type { CreateOrderResponse } from '../types/order';
   styleUrls: ['./checkout-page.component.scss'],
 })
 export class CheckoutPageComponent implements OnInit {
-  paymentMethod: 'credit' | 'cash' = 'credit';
   checkOutForm = this.formBuilder.group({
     name: ['', Validators.required],
     phoneNumber: [
@@ -90,10 +89,19 @@ export class CheckoutPageComponent implements OnInit {
 
   async createOrder(): Promise<void> {
     if (this.checkOutForm.valid) {
-      // TODO
+      const paymentMethod =
+        this.checkOutForm.value.paymentMethod === 'cash' ? 'cash' : 'credit';
+
+      let pizzeriaId: number | null = null;
+      this.selectOrderTypePopupService.getSelectedPizzeria().subscribe((pizzeria) => {
+        if (pizzeria && pizzeria.id) {
+          pizzeriaId = pizzeria.id;
+        }
+      });
 
       const orderObject: any = {
-        paymentMethod: this.paymentMethod,
+        paymentMethod,
+        pizzeriaId,
         pizzas: [],
         promocode: this.checkOutForm.getRawValue().promoCode || '',
         customer: {

@@ -15,6 +15,9 @@ const mockOrder: Order = {
   paymentMethod: 'cash',
   paymentStatus: 'unpaid',
   status: 'new',
+  pizzeriaId: null,
+  pizzeriaAddress: null,
+  cityName: null,
   createdAt: '2026-12-07T15:05:45.524Z',
   pizzas: [],
 };

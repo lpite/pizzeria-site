@@ -228,11 +228,12 @@ const orderBodyValidator = zod.object({
     })
   ),
   promocode: zod.string(),
+  pizzeriaId: zod.number().int().positive().nullish(),
 });
 
 app.post('/api/order', async (c) => {
   try {
-    const { customer, paymentMethod, pizzas, promocode } =
+    const { customer, paymentMethod, pizzas, promocode, pizzeriaId } =
       orderBodyValidator.parse(await c.req.json());
 
     const session = await auth.api.getSession({
@@ -268,6 +269,21 @@ app.post('/api/order', async (c) => {
 
     orderSum = orderSum - (orderSum * (promo?.discount_percent || 0)) / 100;
 
+    let pizzeriaIdResolved: number | null = null;
+    let pizzeriaAddress: string | null = null;
+    if (pizzeriaId != null) {
+      const pizzeria = await db
+        .selectFrom('pizzeria')
+        .select(['id', 'address'])
+        .where('id', '=', pizzeriaId)
+        .executeTakeFirst();
+      if (!pizzeria) {
+        return c.json({ success: false, error: 'Unknown pizzeria' }, 400);
+      }
+      pizzeriaIdResolved = pizzeria.id;
+      pizzeriaAddress = pizzeria.address;
+    }
+
     const order = await db
       .insertInto('order')
       .returning('id')
@@ -277,6 +293,8 @@ app.post('/api/order', async (c) => {
         sum: orderSum,
         payment_method: paymentMethod,
         status: 'new',
+        pizzeria_id: pizzeriaIdResolved,
+        pizzeria_address: pizzeriaAddress,
         userId: session?.user?.id ?? null,
       })
       .executeTakeFirstOrThrow();
@@ -343,17 +361,33 @@ app.get('/api/orders', async (c) => {
 
     const result = await Promise.all(
       orders.map(async (order) => {
-        const pizzas = await db
-          .selectFrom('order_pizza')
-          .selectAll()
-          .where('order_id', '=', order.id)
-          .execute();
+        const [pizzas, pizzeria] = await Promise.all([
+          db
+            .selectFrom('order_pizza')
+            .selectAll()
+            .where('order_id', '=', order.id)
+            .execute(),
+          order.pizzeria_id
+            ? db
+                .selectFrom('pizzeria')
+                .leftJoin('city', 'city.id', 'pizzeria.city_id')
+                .select([
+                  'pizzeria.address as pizzeriaAddress',
+                  'city.name as cityName',
+                ])
+                .where('pizzeria.id', '=', order.pizzeria_id as number)
+                .executeTakeFirst()
+            : Promise.resolve(undefined),
+        ]);
         return {
           id: order.id,
           sum: Number(order.sum),
           paymentMethod: order.payment_method,
           paymentStatus: order.payment_status,
           status: order.status,
+          pizzeriaId: order.pizzeria_id,
+          pizzeriaAddress: order.pizzeria_address,
+          cityName: pizzeria?.cityName ?? null,
           createdAt: order.created_at,
           pizzas: pizzas.map((pizza) => ({
             ...pizza,
@@ -594,11 +628,24 @@ app.get('/api/admin/orders', async (c) => {
 
     const result = await Promise.all(
       orders.map(async (order) => {
-        const pizzas = await db
-          .selectFrom('order_pizza')
-          .selectAll()
-          .where('order_id', '=', order.id)
-          .execute();
+        const [pizzas, pizzeria] = await Promise.all([
+          db
+            .selectFrom('order_pizza')
+            .selectAll()
+            .where('order_id', '=', order.id)
+            .execute(),
+          order.pizzeria_id
+            ? db
+                .selectFrom('pizzeria')
+                .leftJoin('city', 'city.id', 'pizzeria.city_id')
+                .select([
+                  'pizzeria.address as pizzeriaAddress',
+                  'city.name as cityName',
+                ])
+                .where('pizzeria.id', '=', order.pizzeria_id as number)
+                .executeTakeFirst()
+            : Promise.resolve(undefined),
+        ]);
         return {
           id: order.id,
           customerName: order.customer_name,
@@ -607,6 +654,9 @@ app.get('/api/admin/orders', async (c) => {
           paymentMethod: order.payment_method,
           paymentStatus: order.payment_status,
           status: order.status,
+          pizzeriaId: order.pizzeria_id,
+          pizzeriaAddress: order.pizzeria_address,
+          cityName: pizzeria?.cityName ?? null,
           userId: order.userId,
           createdAt: order.created_at,
           pizzas: pizzas.map((pizza) => ({

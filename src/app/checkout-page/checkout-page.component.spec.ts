@@ -258,6 +258,7 @@ describe('CheckoutPageComponent (order creation flow)', () => {
         });
         expect(body.paymentMethod).toBe('credit');
         expect(body.pizzas).toEqual(mockPizzas);
+        expect(body.pizzeriaId).toBe(1);
         // Empty promocode is sent as '' (matches backend zod contract).
         expect(body.promocode).toBe('');
 
@@ -336,6 +337,28 @@ describe('CheckoutPageComponent (order creation flow)', () => {
         expect(paymentServiceMock.submitLiqpayForm).not.toHaveBeenCalled();
         expect(store.dispatch).not.toHaveBeenCalledWith(clearCart());
         expect(navigateSpy).not.toHaveBeenCalledWith(['/']);
+      });
+    }));
+
+    it('sends cash orders without redirecting to LiqPay', fakeAsync(() => {
+      spyOn(window, 'alert');
+      fillValidCustomerForm();
+      component.checkOutForm.controls['paymentMethod'].setValue('cash');
+
+      const promise = component.createOrder();
+      tick();
+      return promise.then(() => {
+        const req = httpMock.expectOne('/api/order/');
+        expect(req.request.body.paymentMethod).toBe('cash');
+        req.flush({ success: true });
+        tick();
+
+        expect(window.alert).toHaveBeenCalledWith(
+          'Замовлення створено успішно!'
+        );
+        expect(paymentServiceMock.submitLiqpayForm).not.toHaveBeenCalled();
+        expect(store.dispatch).toHaveBeenCalledWith(clearCart());
+        expect(navigateSpy).toHaveBeenCalledWith(['/']);
       });
     }));
 

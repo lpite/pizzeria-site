@@ -22,6 +22,8 @@ export interface OrderTable {
   sum: number;
   status: OrderStatus;
   payment_status?: OrderPaymentStatus;
+  pizzeria_id: number | null;
+  pizzeria_address: string | null;
   userId?: string | null;
   created_at?: Generated<Date>;
 }

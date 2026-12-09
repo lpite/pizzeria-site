@@ -35,6 +35,9 @@ export interface Order {
   paymentMethod: string;
   paymentStatus: OrderPaymentStatus;
   status: OrderStatus;
+  pizzeriaId: number | null;
+  pizzeriaAddress: string | null;
+  cityName: string | null;
   createdAt: string;
   pizzas: OrderPizza[];
 }

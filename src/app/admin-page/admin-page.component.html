@@ -53,6 +53,7 @@
       </p>
       <p>Сума: {{ order.sum }} ₴ · Спосіб оплати: {{ order.paymentMethod }}</p>
       <p>Оплата: {{ paymentStatusLabels[order.paymentStatus] }}</p>
+    <p *ngIf="order.pizzeriaAddress">Піцерія: {{ order.cityName ? 'м. ' + order.cityName + ', ' : '' }}{{ order.pizzeriaAddress }}</p>
       <ul>
         <li *ngFor="let pizza of order.pizzas">
           {{ pizza.name }} × {{ pizza.quantity }} — {{ pizza.price }} ₴
